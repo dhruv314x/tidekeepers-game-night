@@ -21,6 +21,8 @@ enum Plan {
     Fortress,
     Wall,
     Channel,
+    Canopy,
+    Beacon,
 }
 impl Plan {
     fn cost(self) -> [u32; 3] {
@@ -28,6 +30,8 @@ impl Plan {
             Self::Fortress => [7, 2, 4],
             Self::Wall => [3, 5, 2],
             Self::Channel => [1, 6, 2],
+            Self::Canopy => [4, 3, 3],
+            Self::Beacon => [5, 1, 3],
         }
     }
     fn hp(self) -> f32 {
@@ -35,6 +39,8 @@ impl Plan {
             Self::Fortress => 100.,
             Self::Wall => 68.,
             Self::Channel => 44.,
+            Self::Canopy => 76.,
+            Self::Beacon => 58.,
         }
     }
 }
@@ -56,6 +62,23 @@ struct Turtle {
     stun: f32,
     active: bool,
     wiggle: f32,
+    path: Vec<(f32, f32)>,
+    path_at: usize,
+    path_timer: f32,
+    path_version: u32,
+}
+struct Pulse {
+    x: f32,
+    y: f32,
+    radius: f32,
+    left: f32,
+    keeper: usize,
+}
+struct Gust {
+    x: f32,
+    y: f32,
+    dir: f32,
+    left: f32,
 }
 struct Wave {
     x: f32,
@@ -96,17 +119,22 @@ struct Game {
     selected: Option<Plan>,
     lantern_mode: bool,
     ping_mode: bool,
+    ability_mode: bool,
+    ability_cooldown: f32,
     builds: Vec<Build>,
     lanterns: Vec<(f32, f32, f32)>,
     turtles: Vec<Turtle>,
     waves: Vec<Wave>,
     gulls: Vec<Gull>,
+    gusts: Vec<Gust>,
     patches: Vec<Patch>,
     pings: Vec<Ping>,
+    pulses: Vec<Pulse>,
     brood: f32,
     wave_clock: f32,
     gull_clock: f32,
     wind_clock: f32,
+    signal_bonus: f32,
     rescued: u32,
     toast: String,
     toast_time: f32,
@@ -115,6 +143,9 @@ struct Game {
     speed: f32,
     paused: bool,
     cursors: Vec<Option<(f32, f32)>>,
+    nav_version: u32,
+    rescue_streak: u32,
+    streak_timer: f32,
 }
 impl Game {
     fn new(seed: u32) -> Self {
@@ -130,17 +161,22 @@ impl Game {
             selected: None,
             lantern_mode: false,
             ping_mode: false,
+            ability_mode: false,
+            ability_cooldown: 0.,
             builds: vec![],
             lanterns: vec![],
             turtles: vec![],
             waves: vec![],
             gulls: vec![],
+            gusts: vec![],
             patches: vec![],
             pings: vec![],
+            pulses: vec![],
             brood: 0.,
             wave_clock: 0.,
             gull_clock: 0.,
             wind_clock: 0.,
+            signal_bonus: 0.,
             rescued: 0,
             toast: String::new(),
             toast_time: 0.,
@@ -149,6 +185,9 @@ impl Game {
             speed: 1.,
             paused: false,
             cursors: vec![None; 4],
+            nav_version: 0,
+            rescue_streak: 0,
+            streak_timer: 0.,
         };
         for _ in 0..7 {
             g.spawn_turtle();
@@ -215,6 +254,10 @@ impl Game {
             stun: 0.,
             active: true,
             wiggle,
+            path: vec![],
+            path_at: 0,
+            path_timer: 0.,
+            path_version: 0,
         });
     }
     fn spawn_wave(&mut self) {
@@ -222,13 +265,24 @@ impl Game {
         let y = self.shore() + 24.;
         let v = self.wave_speed() * (0.8 + self.rand() * 0.4);
         let width = [300., 390., 480.][self.phase()];
+        let warning = if self.signal_bonus > 0. {
+            10.
+        } else if self
+            .builds
+            .iter()
+            .any(|b| b.plan == Plan::Beacon && b.build <= 0.)
+        {
+            7.5
+        } else {
+            4.5
+        };
         self.waves.push(Wave {
             x,
             y,
             prev: y,
             v,
             width,
-            warn: 4.5,
+            warn: warning,
             hit: HashSet::new(),
         });
         self.toast("Surf building — follow the glowing lane!")
@@ -240,14 +294,139 @@ impl Game {
         let wob = self.rand() * 8.;
         self.gulls.push(Gull { x, y, dir, wob });
     }
+    fn route_for(&self, sx: f32, sy: f32) -> Vec<(f32, f32)> {
+        const COLS: usize = 21;
+        const ROWS: usize = 9;
+        let index = |c: usize, r: usize| r * COLS + c;
+        let point = |n: usize| {
+            (
+                (n % COLS) as f32 * GRID + GRID * 0.5,
+                228. + (n / COLS) as f32 * GRID,
+            )
+        };
+        let sc = ((sx / GRID).floor() as isize).clamp(0, COLS as isize - 1) as usize;
+        let sr = (((sy - 228.) / GRID).round() as isize).clamp(0, ROWS as isize - 1) as usize;
+        let start = index(sc, sr);
+        let goal_row =
+            (((self.shore() - 228.) / GRID).floor() as isize).clamp(0, ROWS as isize - 1) as usize;
+        let count = COLS * ROWS;
+        let mut cost = vec![f32::INFINITY; count];
+        let mut parent = vec![usize::MAX; count];
+        let mut visited = vec![false; count];
+        cost[start] = 0.;
+        for _ in 0..count {
+            let mut current = usize::MAX;
+            let mut best = f32::INFINITY;
+            for n in 0..count {
+                if !visited[n] && cost[n] < best {
+                    current = n;
+                    best = cost[n];
+                }
+            }
+            if current == usize::MAX {
+                break;
+            }
+            let (cx, _cy) = point(current);
+            if current / COLS == goal_row {
+                let mut route = vec![point(current)];
+                let mut walk = current;
+                while parent[walk] != usize::MAX {
+                    walk = parent[walk];
+                    route.push(point(walk));
+                }
+                route.reverse();
+                return route;
+            }
+            visited[current] = true;
+            let c = current % COLS;
+            let r = current / COLS;
+            let neighbors = [
+                c.checked_sub(1).map(|v| index(v, r)),
+                (c + 1 < COLS).then(|| index(c + 1, r)),
+                r.checked_sub(1).map(|v| index(c, v)),
+                (r + 1 < ROWS).then(|| index(c, r + 1)),
+            ];
+            for next in neighbors.into_iter().flatten() {
+                if visited[next] {
+                    continue;
+                }
+                let (nx, ny) = point(next);
+                let blocked = self.builds.iter().any(|b| {
+                    matches!(b.plan, Plan::Fortress | Plan::Wall)
+                        && (b.x - nx).abs() < 27.
+                        && (b.y - ny).abs() < 27.
+                });
+                if blocked && next != start {
+                    continue;
+                }
+                let channel = self.builds.iter().any(|b| {
+                    b.plan == Plan::Channel && (b.x - nx).abs() < 30. && (b.y - ny).abs() < 30.
+                });
+                let step = if (nx - cx).abs() > 0. && channel {
+                    0.72
+                } else {
+                    1.
+                };
+                if cost[next] > best + step {
+                    cost[next] = best + step;
+                    parent[next] = current;
+                }
+            }
+        }
+        vec![]
+    }
+    fn activate_keeper_ability(&mut self, x: f32, y: f32) {
+        if self.ability_cooldown > 0. {
+            self.toast("Keeper ability is recharging.");
+            return;
+        }
+        let (radius, duration) = match self.guardian {
+            0 => (150., 14.),
+            1 => (135., 18.),
+            _ => (170., 12.),
+        };
+        self.lesson(8);
+        if self.guardian == 0 {
+            for b in &mut self.builds {
+                if (b.x - x).hypot(b.y - y) < radius {
+                    b.hp = (b.hp + 22.).min(b.max);
+                }
+            }
+            self.toast("Coralie's tide brace reinforced nearby plans!");
+        } else if self.guardian == 1 {
+            self.signal_bonus = 42.;
+            for w in &mut self.waves {
+                if w.warn > 0. {
+                    w.warn += 4.;
+                }
+            }
+            self.toast("Finn marked the surf lane — extra warning time!");
+        } else {
+            for g in &mut self.gulls {
+                if (g.x - x).hypot(g.y - y) < radius {
+                    g.wob = 50.;
+                }
+            }
+            self.toast("Mira's glow shooed the gulls and guides hatchlings!");
+        }
+        self.pulses.push(Pulse {
+            x,
+            y,
+            radius,
+            left: duration,
+            keeper: self.guardian,
+        });
+        self.ability_cooldown = 36.;
+    }
     fn lesson(&mut self, a: u32) {
         if !self.tutorial {
             return;
         }
-        let expect = [0, 1, 2, 3, 4, 5][self.step.min(5)];
+        let sequence = [0, 1, 2, 3, 6, 7, 8, 4, 5];
+        let expect = sequence[self.step.min(sequence.len() - 1)];
         if a == expect {
             self.step += 1;
-            if self.step >= 6 {
+            if self.step >= sequence.len() {
                 self.tutorial = false;
                 self.toast("Lesson complete! The shore is yours.")
             } else {
@@ -308,8 +487,24 @@ impl Game {
         }
         if hit(x, y, 460., 82., 82., 39.) {
             self.ping_mode = true;
+            self.ability_mode = false;
             self.selected = None;
             self.lantern_mode = false;
+            return;
+        }
+        if hit(x, y, 550., 82., 134., 39.) {
+            if self.ability_cooldown <= 0. {
+                self.ability_mode = true;
+                self.selected = None;
+                self.lantern_mode = false;
+                self.ping_mode = false;
+                self.toast("Tap a shore tile to focus your keeper ability.");
+            } else {
+                self.toast(&format!(
+                    "Ability recharges in {}s.",
+                    self.ability_cooldown.ceil() as u32
+                ));
+            }
             return;
         }
         if y > 580. && x < 156. {
@@ -333,29 +528,53 @@ impl Game {
                 self.lesson(0);
                 return;
             }
-            if hit(x, y, 565., 585., 124., 54.) {
+            if hit(x, y, 565., 585., 69., 54.) {
                 self.selected = Some(Plan::Fortress);
                 self.lantern_mode = false;
                 self.ping_mode = false;
+                self.ability_mode = false;
                 return;
             }
-            if hit(x, y, 693., 585., 112., 54.) {
+            if hit(x, y, 639., 585., 69., 54.) {
                 self.selected = Some(Plan::Wall);
                 self.lantern_mode = false;
                 self.ping_mode = false;
+                self.ability_mode = false;
                 return;
             }
-            if hit(x, y, 809., 585., 118., 54.) {
+            if hit(x, y, 713., 585., 69., 54.) {
                 self.selected = Some(Plan::Channel);
                 self.lantern_mode = false;
                 self.ping_mode = false;
+                self.ability_mode = false;
                 return;
             }
-            if hit(x, y, 932., 585., 58., 54.) {
+            if hit(x, y, 787., 585., 69., 54.) {
+                self.selected = Some(Plan::Canopy);
+                self.lantern_mode = false;
+                self.ping_mode = false;
+                self.ability_mode = false;
+                return;
+            }
+            if hit(x, y, 861., 585., 69., 54.) {
+                self.selected = Some(Plan::Beacon);
+                self.lantern_mode = false;
+                self.ping_mode = false;
+                self.ability_mode = false;
+                return;
+            }
+            if hit(x, y, 935., 585., 55., 54.) {
                 self.lantern_mode = true;
                 self.selected = None;
+                self.ping_mode = false;
+                self.ability_mode = false;
                 return;
             }
+        }
+        if self.ability_mode {
+            self.activate_keeper_ability(x, y);
+            self.ability_mode = false;
+            return;
         }
         if self.ping_mode {
             self.pings.push(Ping {
@@ -415,7 +634,10 @@ impl Game {
             for i in 0..3 {
                 self.inv[i] -= cost[i]
             }
-            let bonus = if self.guardian == 0 && matches!(plan, Plan::Fortress | Plan::Wall) {
+            let bonus = if (self.guardian == 0 && matches!(plan, Plan::Fortress | Plan::Wall))
+                || (self.guardian == 1 && plan == Plan::Beacon)
+                || (self.guardian == 2 && plan == Plan::Canopy)
+            {
                 2.
             } else {
                 1.
@@ -424,6 +646,8 @@ impl Game {
                 Plan::Fortress => 4.,
                 Plan::Wall => 3.,
                 Plan::Channel => 3.5,
+                Plan::Canopy => 3.,
+                Plan::Beacon => 4.,
             } / bonus;
             self.builds.push(Build {
                 x: bx,
@@ -434,10 +658,26 @@ impl Game {
                 level: 1,
                 build: duration,
             });
+            self.nav_version = self.nav_version.wrapping_add(1);
+            if self
+                .turtles
+                .iter()
+                .any(|t| t.active && self.route_for(t.x, t.y).is_empty())
+            {
+                self.builds.pop();
+                for i in 0..3 {
+                    self.inv[i] += cost[i];
+                }
+                self.nav_version = self.nav_version.wrapping_add(1);
+                self.toast("That placement blocks the only safe hatchling route.");
+                return;
+            }
             self.selected = None;
             self.lesson(match plan {
                 Plan::Channel => 2,
                 Plan::Wall => 3,
+                Plan::Beacon => 6,
+                Plan::Canopy => 7,
                 _ => 99,
             });
             self.toast("Blueprint set — it will form over a moment.");
@@ -482,8 +722,17 @@ impl Game {
             return;
         }
         let d = dt * self.speed;
-        let old = self.time;
         self.time = (self.time + d).min(480.);
+        self.ability_cooldown = (self.ability_cooldown - d).max(0.);
+        self.signal_bonus = (self.signal_bonus - d).max(0.);
+        self.streak_timer = (self.streak_timer - d).max(0.);
+        if self.streak_timer == 0. {
+            self.rescue_streak = 0;
+        }
+        for pulse in &mut self.pulses {
+            pulse.left -= d;
+        }
+        self.pulses.retain(|p| p.left > 0.);
         self.wave_clock += d;
         self.brood += d;
         self.gull_clock += d;
@@ -506,13 +755,31 @@ impl Game {
             self.wind_clock = 0.;
             let x = 150. + self.rand() * 700.;
             let y = 270. + self.rand() * 180.;
+            let dir = if self.rand() < 0.5 { -1. } else { 1. };
             self.toast("A dune gust is shifting loose sand.");
+            self.gusts.push(Gust {
+                x,
+                y,
+                dir,
+                left: 7.,
+            });
             for b in &mut self.builds {
                 if b.plan == Plan::Channel && (b.x - x).hypot(b.y - y) < 100. {
                     b.hp = (b.hp - 8.).max(0.)
                 }
             }
         }
+        for gust in &mut self.gusts {
+            gust.x += gust.dir * 135. * d;
+            gust.left -= d;
+            for patch in &mut self.patches {
+                if (patch.x - gust.x).hypot(patch.y - gust.y) < 48. {
+                    patch.x = (patch.x + gust.dir * 7. * d).clamp(30., W - 30.);
+                }
+            }
+        }
+        self.gusts
+            .retain(|g| g.left > 0. && g.x > -80. && g.x < W + 80.);
         for b in &mut self.builds {
             b.build = (b.build - d).max(0.)
         }
@@ -550,10 +817,16 @@ impl Game {
                     .lanterns
                     .iter()
                     .any(|(x, y, r)| (b.x - x).hypot(b.y - y) < *r);
+                let tide_brace = self
+                    .pulses
+                    .iter()
+                    .any(|p| p.keeper == 0 && (b.x - p.x).hypot(b.y - p.y) < p.radius);
                 let anchor = anchors
                     .iter()
                     .any(|(x, y)| (*x - b.x).hypot(*y - b.y) < 58.);
-                let mut mult = if shield {
+                let mut mult = if tide_brace {
+                    0.28
+                } else if shield {
                     0.45
                 } else if anchor {
                     0.65
@@ -596,10 +869,15 @@ impl Game {
         for g in &mut self.gulls {
             g.x += g.dir * 31. * d;
             g.wob += d;
-            if self
-                .lanterns
+            let canopy_guard = self
+                .builds
                 .iter()
-                .any(|(x, y, r)| (g.x - x).hypot(g.y - y) < *r * 0.72)
+                .any(|b| b.plan == Plan::Canopy && (g.x - b.x).hypot(g.y - b.y) < 78.);
+            if canopy_guard
+                || self
+                    .lanterns
+                    .iter()
+                    .any(|(x, y, r)| (g.x - x).hypot(g.y - y) < *r * 0.72)
             {
                 g.wob = 50.;
                 continue;
@@ -625,38 +903,78 @@ impl Game {
         }
         self.gulls.retain(|g| g.wob < 50.);
         let safe_shore = self.shore();
-        for t in &mut self.turtles {
-            if !t.active {
+        for i in 0..self.turtles.len() {
+            if !self.turtles[i].active {
                 continue;
             }
-            if t.stun > 0. {
-                t.stun = (t.stun - d).max(0.);
+            if self.turtles[i].stun > 0. {
+                self.turtles[i].stun = (self.turtles[i].stun - d).max(0.);
                 continue;
             }
-            t.wiggle += d * 4.;
-            let guide = self
-                .lanterns
-                .iter()
-                .any(|(x, y, r)| (t.x - x).hypot(t.y - y) < *r);
-            let boost = self
-                .builds
-                .iter()
-                .any(|b| b.plan == Plan::Channel && (b.x - t.x).hypot(b.y - t.y) < 36.);
-            let tx = 500. + (t.wiggle.sin() * 48.);
-            let ty = 605.;
-            let dx = tx - t.x;
-            let dy = ty - t.y;
-            let l = (dx * dx + dy * dy).sqrt().max(1.);
-            let sp = t.speed * if boost { 1.65 } else { 1. } * if guide { 1.18 } else { 1. };
-            t.x += dx / l * sp * d;
-            t.y += dy / l * sp * d;
-            if t.y >= safe_shore - 4. {
-                t.active = false;
+            let needs_route = self.turtles[i].path_timer <= d
+                || self.turtles[i].path_version != self.nav_version
+                || self.turtles[i].path_at >= self.turtles[i].path.len();
+            if needs_route {
+                let route = self.route_for(self.turtles[i].x, self.turtles[i].y);
+                let t = &mut self.turtles[i];
+                t.path = route;
+                t.path_at = 0;
+                t.path_timer = 0.7;
+                t.path_version = self.nav_version;
+            }
+            let mut rescued_now = false;
+            {
+                let t = &mut self.turtles[i];
+                t.wiggle += d * 4.;
+                t.path_timer -= d;
+                while t.path_at < t.path.len()
+                    && (t.path[t.path_at].0 - t.x).hypot(t.path[t.path_at].1 - t.y) < 7.
+                {
+                    t.path_at += 1;
+                }
+                let target = t
+                    .path
+                    .get(t.path_at)
+                    .copied()
+                    .unwrap_or((500. + t.wiggle.sin() * 48., 605.));
+                let guide = self
+                    .lanterns
+                    .iter()
+                    .any(|(x, y, r)| (t.x - x).hypot(t.y - y) < *r);
+                let boost = self
+                    .builds
+                    .iter()
+                    .any(|b| b.plan == Plan::Channel && (b.x - t.x).hypot(b.y - t.y) < 36.);
+                let rally = self
+                    .pulses
+                    .iter()
+                    .any(|p| p.keeper == 2 && (p.x - t.x).hypot(p.y - t.y) < p.radius);
+                let dx = target.0 - t.x;
+                let dy = target.1 - t.y;
+                let l = (dx * dx + dy * dy).sqrt().max(1.);
+                let sp = t.speed
+                    * if boost { 1.65 } else { 1. }
+                    * if guide { 1.18 } else { 1. }
+                    * if rally { 1.35 } else { 1. };
+                t.x += dx / l * sp * d;
+                t.y += dy / l * sp * d;
+                if t.y >= safe_shore - 4. {
+                    t.active = false;
+                    rescued_now = true;
+                }
+            }
+            if rescued_now {
                 self.rescued += 1;
+                self.rescue_streak += 1;
+                self.streak_timer = 18.;
+                if self.rescue_streak % 5 == 0 {
+                    self.inv[2] += 1;
+                    self.toast("Five-hatchling chain! +1 Starlight Sand.");
+                }
                 if self.rescued >= GOAL {
                     self.over = true;
                     self.won = true;
-                    self.running = false
+                    self.running = false;
                 }
             }
         }
@@ -665,7 +983,6 @@ impl Game {
             self.running = false;
             self.won = self.rescued >= GOAL
         }
-        let _ = old;
     }
 }
 
@@ -742,6 +1059,26 @@ async fn main() {
         }
         draw_rectangle(0., 220., W, 430., color(0xeebd79, 1.));
         draw_ellipse(500., 269., 640., 92., 0., color(0xf6d094, 1.));
+        for gust in &game.gusts {
+            let fade = (gust.left / 7.).min(0.55);
+            for strand in 0..4 {
+                let y = gust.y + strand as f32 * 7.;
+                draw_line(
+                    gust.x,
+                    y,
+                    gust.x + gust.dir * 54.,
+                    y - 5.,
+                    2.,
+                    color(0xfff0cf, fade),
+                );
+                draw_circle(
+                    gust.x + gust.dir * (strand as f32 * 11.),
+                    y + 8.,
+                    2.5,
+                    color(0xc79563, fade),
+                );
+            }
+        }
         let shore = game.shore();
         draw_rectangle(0., shore, W, 75., color(0x0f6370, 1.));
         draw_rectangle(0., shore + 15., W, 60., color(0x0d7780, 0.75));
@@ -853,6 +1190,42 @@ async fn main() {
                         color(0xffdda0, 0.8),
                     );
                 }
+                Plan::Canopy => {
+                    draw_line(
+                        b.x - 18.,
+                        b.y + 10.,
+                        b.x - 18.,
+                        b.y - 7.,
+                        4.,
+                        color(0x966042, 0.95),
+                    );
+                    draw_line(
+                        b.x + 18.,
+                        b.y + 10.,
+                        b.x + 18.,
+                        b.y - 7.,
+                        4.,
+                        color(0x966042, 0.95),
+                    );
+                    draw_ellipse(
+                        b.x,
+                        b.y - 12.,
+                        28.,
+                        7.,
+                        0.,
+                        color(0xf1d6a1, if forming { 0.55 } else { 0.98 }),
+                    );
+                }
+                Plan::Beacon => {
+                    draw_line(b.x, b.y + 12., b.x, b.y - 13., 4., color(0xa87854, 0.98));
+                    draw_circle(
+                        b.x,
+                        b.y - 15.,
+                        7.,
+                        color(0xa6fff1, if forming { 0.5 } else { 0.98 }),
+                    );
+                    draw_circle_lines(b.x, b.y - 15., 13., 1.5, color(0x9bfff0, 0.7));
+                }
             }
             if forming {
                 draw_arc(
@@ -875,6 +1248,18 @@ async fn main() {
                 );
             }
         }
+        for pulse in &game.pulses {
+            let tint = [0xffc878, 0x9cf4e5, 0xd2a4ff][pulse.keeper.min(2)];
+            let alpha = (pulse.left / 14.).clamp(0.12, 0.58);
+            draw_circle(pulse.x, pulse.y, pulse.radius, color(tint, alpha * 0.12));
+            draw_circle_lines(
+                pulse.x,
+                pulse.y,
+                pulse.radius * (1. + (get_time() as f32 * 2.).sin().abs() * 0.08),
+                2.,
+                color(tint, alpha),
+            );
+        }
         for w in &game.waves {
             if w.warn > 0. {
                 draw_rectangle(
@@ -885,7 +1270,17 @@ async fn main() {
                     color(0x51dacc, 0.14),
                 );
                 draw_text(
-                    "SURF INCOMING",
+                    if game.signal_bonus > 0. {
+                        "SURF LANE MARKED"
+                    } else if game
+                        .builds
+                        .iter()
+                        .any(|b| b.plan == Plan::Beacon && b.build <= 0.)
+                    {
+                        "BEACON FORECAST"
+                    } else {
+                        "SURF INCOMING"
+                    },
                     w.x - 52.,
                     shore - 34.,
                     14.,
@@ -933,6 +1328,9 @@ async fn main() {
         for t in &game.turtles {
             if !t.active {
                 continue;
+            }
+            if let Some(next) = t.path.get(t.path_at) {
+                draw_line(t.x, t.y, next.0, next.1, 1.3, color(0x9ff4e4, 0.24));
             }
             let bob = (t.wiggle * 2.).sin() * 2.;
             draw_ellipse(t.x, t.y + bob, 12., 9., 0., color(0x397c66, 1.));
@@ -999,6 +1397,27 @@ async fn main() {
             15.,
             color(0xffe6a0, 1.),
         );
+        if game.rescue_streak > 0 {
+            draw_text(
+                &format!("CHAIN {}/5", game.rescue_streak % 5),
+                850.,
+                68.,
+                11.,
+                color(0xffd58c, 0.95),
+            );
+        }
+        let next_surf = (game.wave_period() - game.wave_clock).max(0.);
+        draw_text(
+            &format!(
+                "SURF {:02}s  ·  GULL {:02}s",
+                next_surf as u32,
+                (if game.phase() == 2 { 34. } else { 52. } - game.gull_clock).max(0.) as u32
+            ),
+            792.,
+            28.,
+            12.,
+            color(0xbde9e3, 0.92),
+        );
         pill(
             12.,
             82.,
@@ -1017,6 +1436,14 @@ async fn main() {
         pill(296., 82., 74., 39., "WAVE", false);
         pill(375., 82., 80., 39., "GULL", false);
         pill(460., 82., 82., 39., "PING", false);
+        let ability_label = if game.ability_mode {
+            "TAP THE SHORE"
+        } else if game.ability_cooldown <= 0. {
+            "Q ABILITY · READY"
+        } else {
+            "Q RECHARGING"
+        };
+        pill(550., 82., 134., 39., ability_label, game.ability_mode);
         pill(
             865.,
             82.,
@@ -1040,33 +1467,82 @@ async fn main() {
         pill(
             565.,
             585.,
-            124.,
+            69.,
             52.,
-            "ANCHOR",
+            "ANCH",
             game.selected == Some(Plan::Fortress),
         );
         pill(
-            693.,
+            639.,
             585.,
-            112.,
+            69.,
             52.,
             "SHELL",
             game.selected == Some(Plan::Wall),
         );
         pill(
-            809.,
+            713.,
             585.,
-            118.,
+            69.,
             52.,
-            "CHANNEL",
+            "PATH",
             game.selected == Some(Plan::Channel),
         );
-        pill(932., 585., 58., 52., "GLOW", game.lantern_mode);
+        pill(
+            787.,
+            585.,
+            69.,
+            52.,
+            "COVER",
+            game.selected == Some(Plan::Canopy),
+        );
+        pill(
+            861.,
+            585.,
+            69.,
+            52.,
+            "BEACON",
+            game.selected == Some(Plan::Beacon),
+        );
+        pill(935., 585., 55., 52., "GLOW", game.lantern_mode);
+        let instruction = if game.ability_mode {
+            "Choose a tile for your guardian ability.".to_string()
+        } else if game.lantern_mode {
+            "Bubble-Lantern · 4 Starlight Sand · protects and guides nearby.".to_string()
+        } else if let Some(plan) = game.selected {
+            let c = plan.cost();
+            match plan {
+                Plan::Fortress => format!(
+                    "ANCHOR · Glass {} / Wood {} / Star {} · shelters nearby plans",
+                    c[0], c[1], c[2]
+                ),
+                Plan::Wall => format!(
+                    "SHELL WALL · Glass {} / Wood {} / Star {} · turns breaking surf",
+                    c[0], c[1], c[2]
+                ),
+                Plan::Channel => format!(
+                    "DRIFTWOOD PATH · Glass {} / Wood {} / Star {} · hatchlings hurry",
+                    c[0], c[1], c[2]
+                ),
+                Plan::Canopy => format!(
+                    "SHELL CANOPY · Glass {} / Wood {} / Star {} · keeps gulls away",
+                    c[0], c[1], c[2]
+                ),
+                Plan::Beacon => format!(
+                    "TIDE BEACON · Glass {} / Wood {} / Star {} · warns early of surf",
+                    c[0], c[1], c[2]
+                ),
+            }
+        } else {
+            "Gather glowing gifts · choose a shore plan · protect the hatchling route".to_string()
+        };
+        draw_rectangle(215., 536., 570., 27., color(0x103f4a, 0.78));
+        draw_text(&instruction, 228., 555., 13., color(0xffefcf, 1.));
         if game.toast_time > 0. {
-            draw_rectangle(300., 528., 400., 34., color(0x103f4a, 0.88));
-            draw_text(&game.toast, 315., 551., 15., color(0xffefcf, 1.));
+            draw_rectangle(300., 496., 400., 30., color(0x103f4a, 0.9));
+            draw_text(&game.toast, 315., 516., 14., color(0xffefcf, 1.));
         }
-        if game.tutorial && (!game.running || game.step < 6) {
+        if game.tutorial && (!game.running || game.step < 9) {
             draw_rectangle(0., 0., W, H, color(0x0a2c34, 0.49));
             draw_rectangle(276., 148., 448., 360., color(0xffedc8, 0.98));
             draw_rectangle_lines(276., 148., 448., 360., 3., color(0xc98157, 1.));
@@ -1096,16 +1572,26 @@ async fn main() {
                 pill(416., 417., 170., 38., "JUMP IN", false);
             } else {
                 draw_text("SHORE SCHOOL", 332., 191., 21., color(0x185562, 1.));
+                draw_text(
+                    &format!("STEP {}/9", game.step + 1),
+                    590.,
+                    191.,
+                    13.,
+                    color(0xc98157, 1.),
+                );
                 let steps = [
-                    "1 · Pick a keeper at the bottom.",
-                    "2 · Tap a glowing resource to gather.",
-                    "3 · Select CHANNEL, then tap sand.",
-                    "4 · Place a SHELL wall near the shore.",
-                    "5 · Tap GLOW, then place a lantern.",
-                    "6 · Tap PING (P) then mark a tile.",
+                    "1 · Tap a keeper card at the bottom.",
+                    "2 · Tap a glowing gift to gather it.",
+                    "3 · Choose PATH, then place on dry sand.",
+                    "4 · Choose SHELL, then place a wall.",
+                    "5 · Choose BEACON for surf warnings.",
+                    "6 · Choose COVER to shoo gulls away.",
+                    "7 · Tap Q ABILITY, then choose a tile.",
+                    "8 · Choose GLOW, then place a lantern.",
+                    "9 · Tap PING, then mark a tile for all.",
                 ];
                 draw_text(
-                    steps[game.step.min(5)],
+                    steps[game.step.min(8)],
                     325.,
                     256.,
                     17.,
@@ -1178,7 +1664,18 @@ async fn main() {
         }
         if is_key_pressed(KeyCode::P) {
             game.ping_mode = true;
+            game.ability_mode = false;
+            game.lantern_mode = false;
             game.selected = None
+        }
+        if is_key_pressed(KeyCode::Q) {
+            if game.ability_cooldown <= 0. {
+                game.ability_mode = true;
+                game.ping_mode = false;
+                game.lantern_mode = false;
+                game.selected = None;
+                game.toast("Tap a shore tile to focus your keeper ability.");
+            }
         }
         if is_key_pressed(KeyCode::Key1) {
             game.selected = Some(Plan::Fortress)
