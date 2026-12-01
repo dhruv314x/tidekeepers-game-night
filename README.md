@@ -8,6 +8,7 @@ Open [`index.html`](index.html) in a modern browser. No install or build step is
 
 ## Play
 
+- Follow **Shore School** for a guided introduction to choosing a guardian, gathering, building, protecting the path, and placing co-op pings. The match waits on the welcome card until you start the lesson or jump into the shore.
 - Gather Sea Glass, Driftwood, and Starlight Sand from patches on the beach.
 - Select a shore plan, then tap a tile to build. Tap an existing structure with no plan selected to reinforce it.
 - Switch guardians, add local cursors, and place shared blueprint pings.

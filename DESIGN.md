@@ -49,6 +49,14 @@ Each plan appears as a translucent scaffold while its build timer runs; unfinish
 - Pause, 1×/2×/4× speed, +60 sec, Wave, Seagull, and New shore buttons exercise the timer and event loop directly. Keyboard shortcuts: Space pauses, 1–3 select plans, W spawns surf, G spawns a gull, and + advances 60 seconds.
 - Open `index.html` in a modern browser; it has no build tools or dependencies. A network connection is only used for optional Google Fonts; system fonts remain as fallback.
 
+## Shore School tutorial
+
+The first visit opens on a paused welcome card so the match clock does not run underneath onboarding. Start the five-step lesson to select a guardian, gather a resource, build a Driftwood Channel, add a Shell-Wall and Bubble-Lantern, then place a shared blueprint ping. Each interaction advances the lesson and updates its instruction; the relevant guardian, build plan, lantern, or ping control receives a temporary highlight. Players can pause or skip the lesson at any time, and a completion card offers continued play or a replay. The lesson uses the same simulation actions as the normal match rather than a separate tutorial sandbox.
+
+## Updated visual direction
+
+The canvas keeps its 1000 × 650 simulation coordinates while painting additional sunset atmosphere: a glowing sun and rays, cloudbanks, distant headland and palms, a layered nest dune, sand flecks and grass, reflective teal water, foam lines, and glinting resource gifts. Shore plans cast sand shadows and use warmer layered shell/wood forms; hatchlings have shell seams, animated bob, flippers, and eye highlights. UI cards use a warm premium shoreline palette, and a separate rescue counter keeps the match goal visible without placing labels in the world art.
+
 ## Production path
 
 For online play, keep the match clock, seed, hazard events, resource pool, and tile placements authoritative on a host/server. Replicate sequenced player actions (guardian selection, gather, placement, upgrade, lantern, ping) instead of sending cursor animation frames. Use a seed plus event log for deterministic replays, and resolve shoreline collision and pathfinding on the same fixed simulation tick for every client. Replace the placeholder vector scene with layered beach art and authored turtle animations while preserving the canvas/world coordinate API.
