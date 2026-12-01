@@ -4,7 +4,7 @@ A mobile co-op beach-defense prototype for **Game On Night: Imagine the Impossib
 
 ## Run it
 
-Open [`outputs/index.html`](outputs/index.html) in a modern browser. No install or build step is needed.
+Open [`index.html`](index.html) in a modern browser. No install or build step is needed.
 
 ## Play
 
@@ -15,4 +15,4 @@ Open [`outputs/index.html`](outputs/index.html) in a modern browser. No install 
 
 ## Design notes
 
-See [`outputs/DESIGN.md`](outputs/DESIGN.md) for the state machine, phase timings, tuning, and co-op architecture.
+See [`DESIGN.md`](DESIGN.md) for the state machine, phase timings, tuning, and co-op architecture.

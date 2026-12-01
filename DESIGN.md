@@ -2,7 +2,7 @@
 
 ## Architecture and match state
 
-The prototype is a self-contained HTML5 Canvas scene and DOM overlay in `index.html`. Rendering is a deterministic view of one shared `S` match state; the animation loop advances the simulation, while pointer and debug events issue actions against that same state. Pointer coordinates are converted to a 1000 × 650 shore plane so the same interaction works at desktop and mobile sizes.
+The prototype is a self-contained HTML5 Canvas scene and DOM overlay in `index.html`. Rendering is a deterministic view of one shared `S` match state; the animation loop advances the simulation, while pointer and debug events issue actions against that same state. Pointer coordinates and simulation entities use a fixed 1000 × 650 shore plane; only canvas drawing scales to the display size. The HTML controls are created once and updated without replacing their DOM nodes during animation.
 
 The match clock is scaled by the selected debug speed and clamped to 480 seconds:
 
@@ -15,7 +15,7 @@ The match clock is scaled by the selected debug speed and clamped to 480 seconds
 
 The buildable boundary is derived from the same tide function as the painted shoreline. It moves inland from y=590 to y=445 over the match. A wave event travels up the shore, applies structure erosion in its footprint, can wash away exposed gathering patches, and briefly slows exposed hatchlings. Lanterns and anchors shelter nearby sand; shell walls reduce the erosion of a wave crossing them. Wind gust events can weaken nearby channels. Seagulls cross the sand, peck channels once per pass, and briefly distract a hatchling; lantern radii guide turtles and deter gull behavior by creating protected paths.
 
-Seven hatchlings begin at the upper nest; new pairs emerge every 24 seconds in Low Ebb, 18 seconds in Swelling Surf, and 12 seconds in Golden Surge. Turtles steer from the upper nest toward the moving waterline, with gentle lateral centering toward the shoreline marker. A channel tile locally increases their speed by 65%, a lantern dome by 18%, and tapping a turtle gives a small one-time speed nudge. The loop tracks delivered hatchlings and ends cleanly at sunset. There is no combat, weapon, or damage to animals.
+Seven hatchlings begin at the upper nest; new pairs emerge every 24 seconds in Low Ebb, 18 seconds in Swelling Surf, and 12 seconds in Golden Surge. Turtles use breadth-first grid routing through open shore cells toward the lowest safe row and then make a final ocean approach, treating Sand-Fortresses and Shell-Walls as blocked cells. Routes refresh after construction changes and as the waterline advances; Driftwood Channels remain walkable and speed hatchlings along them. A channel tile locally increases their speed by 65%, a lantern dome by 18%, and tapping a turtle gives a small one-time speed nudge. The loop tracks delivered hatchlings and ends cleanly at sunset. There is no combat, weapon, or damage to animals.
 
 The local co-op surface has four guardian slots on one map and one pooled resource inventory. Switching the active guardian changes shovel bonuses and lantern range. Pings are timestamped visual rings placed on a shared tile. The deterministic LCG seed drives patch locations, initial hatchling spacing, and hazard variation; “New shore” starts a new seed.
 
@@ -23,7 +23,7 @@ The local co-op surface has four guardian slots on one map and one pooled resour
 
 | Guardian | Specialty | Prototype expression |
 |---|---|---|
-| Coralie · Tide-Mason | Pearl Sand-Shovel and Amber Bubble-Lantern | Sand-Fortresses and Shell-Walls place with a 2× build-speed bonus; lanterns and anchors shelter sand |
+| Coralie · Tide-Mason | Pearl Sand-Shovel and Amber Bubble-Lantern | Sand-Fortresses and Shell-Walls build in half the usual time (2 sec for fortresses, 1.5 sec for walls); lanterns and anchors shelter sand |
 | Finn · Drift-Wright | Cedar Sand-Shovel and Seafoam Bubble-Lantern | Driftwood Channels guide turtles faster; lanterns illuminate nearby weak structure joints |
 | Mira · Dune-Weaver | Coral Sand-Shovel and Starlight Bubble-Lantern | Gathers three units from a patch per tap and places a wider 106 px guidance/deterrence dome |
 | Coralie · guest slot | Shares the Tide-Mason kit | Fourth local cursor enables four-player co-op while keeping the three requested archetypes |
@@ -32,15 +32,15 @@ The local co-op surface has four guardian slots on one map and one pooled resour
 
 Resource costs are ordered Sea Glass / Driftwood / Starlight Sand.
 
-| Plan | Cost | Starting durability | Notes |
-|---|---:|---:|---|
-| Sand-Fortress | 7 / 2 / 4 | 100 | Local 24 px glow; contributes 45 px erosion protection |
-| Shell-Wall | 3 / 5 / 2 | 68 | Reduces a crossing wave to 42% erosion |
-| Driftwood Channel | 1 / 6 / 2 | 44 | +65% hatchling movement within one tile |
-| Bubble-Lantern | 0 / 0 / 4 | n/a | 82 px radius; Mira’s dome is 106 px |
-| Upgrade | 0 / 2 / 1 | +32 wall, +45 other | Restores 45% of upgraded maximum; cap level 3 |
+| Plan | Cost | Build time | Starting durability | Notes |
+|---|---:|---:|---:|---|
+| Sand-Fortress | 7 / 2 / 4 | 4 sec (2 sec Coralie) | 100 | Local 24 px glow; contributes 45 px erosion protection |
+| Shell-Wall | 3 / 5 / 2 | 3 sec (1.5 sec Coralie) | 68 | Reduces a crossing wave to 42% erosion |
+| Driftwood Channel | 1 / 6 / 2 | 3.5 sec | 44 | +65% hatchling movement within one tile |
+| Bubble-Lantern | 0 / 0 / 4 | instant | n/a | 82 px radius; Mira’s dome is 106 px |
+| Upgrade | 0 / 2 / 1 | instant | +32 wall, +45 other | Restores 45% of upgraded maximum; cap level 3 |
 
-Each wave begins with a 0.8–1.2 speed variance around 58 / 88 / 124 px/sec for the three phases. Exposed structures take 14 HP in early/middle surf and 25 HP in Golden Surge per crossing; nearby lanterns reduce this to 45%, walls then multiply by 42%. Resource patches have 3–6 gather units and wash out probabilistically when a wave crosses. Hatchlings start at 24–29 px/sec. Wind gusts recur every 46–56 seconds (43 seconds in Golden Surge), can remove 8 channel HP, and are patchable by clicking a structure to upgrade it. Gulls enter every 52 seconds (34 seconds in Golden Surge), cross at 27 px/sec, and may distract nearby hatchlings.
+Each plan appears as a translucent scaffold while its build timer runs; unfinished plans cannot be upgraded. Each wave begins with a 0.8–1.2 speed variance around 58 / 88 / 124 px/sec for the three phases. Exposed structures take 14 HP in early/middle surf and 25 HP in Golden Surge per crossing; nearby lanterns reduce this to 45%, walls then multiply by 42%. Resource patches have 3–6 gather units and wash out probabilistically when a wave crosses. Hatchlings start at 24–29 px/sec. Wind gusts recur every 46–56 seconds (43 seconds in Golden Surge), can remove 8 channel HP, and are patchable by clicking a structure to upgrade it. Gulls enter every 52 seconds (34 seconds in Golden Surge), cross at 27 px/sec, and may distract nearby hatchlings.
 
 ## Controls and quick debug
 
