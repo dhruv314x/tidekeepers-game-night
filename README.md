@@ -1,0 +1,18 @@
+# Tidekeepers
+
+A mobile co-op beach-defense prototype for **Game On Night: Imagine the Impossible**. Guide hatchling sea turtles to the ocean by building a safer shore. No weapons or combat.
+
+## Run it
+
+Open [`outputs/index.html`](outputs/index.html) in a modern browser. No install or build step is needed.
+
+## Play
+
+- Gather Sea Glass, Driftwood, and Starlight Sand from patches on the beach.
+- Select a shore plan, then tap a tile to build. Tap an existing structure with no plan selected to reinforce it.
+- Switch guardians, add local cursors, and place shared blueprint pings.
+- Use the debug controls to pause, accelerate the match, skip a minute, or spawn waves and gulls.
+
+## Design notes
+
+See [`outputs/DESIGN.md`](outputs/DESIGN.md) for the state machine, phase timings, tuning, and co-op architecture.
