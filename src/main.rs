@@ -997,7 +997,23 @@ fn color(hex: u32, a: f32) -> Color {
         a,
     )
 }
-fn pill(x: f32, y: f32, w: f32, h: f32, s: &str, active: bool) {
+fn ui_text(font: &Font, text: impl AsRef<str>, x: f32, y: f32, size: f32, tint: Color) {
+    draw_text_ex(
+        text,
+        x,
+        y,
+        TextParams {
+            font: Some(font),
+            font_size: (size.ceil() as u16).saturating_mul(2),
+            font_scale: 0.5,
+            font_scale_aspect: 1.0,
+            color: tint,
+            ..Default::default()
+        },
+    );
+}
+
+fn pill(font: &Font, x: f32, y: f32, w: f32, h: f32, s: &str, active: bool) {
     draw_rectangle(
         x,
         y,
@@ -1010,11 +1026,14 @@ fn pill(x: f32, y: f32, w: f32, h: f32, s: &str, active: bool) {
         },
     );
     draw_rectangle_lines(x, y, w, h, 1.5, color(0xffe4a7, 0.9));
-    draw_text(s, x + 10., y + h * 0.66, 15., color(0xfff3d5, 1.));
+    ui_text(font, s, x + 10., y + h * 0.66, 15., color(0xfff3d5, 1.));
 }
 
 #[macroquad::main(conf)]
 async fn main() {
+    let font = load_ttf_font("assets/fonts/AtkinsonHyperlegible-Regular.ttf")
+        .await
+        .expect("bundled UI font must load");
     let mut game = Game::new(0x71de2026);
     loop {
         let dt = get_frame_time().min(0.05);
@@ -1094,7 +1113,7 @@ async fn main() {
         }
         draw_rectangle(0., shore, W, 12., color(0xa9fff0, 0.5));
         draw_line(0., shore, W, shore, 3., color(0xe5fff1, 0.86));
-        draw_text("NEST", 455., 236., 15., color(0x8c533b, 0.8));
+        ui_text(&font, "NEST", 455., 236., 15., color(0x8c533b, 0.8));
         // Buildable tile hints taper naturally with the tide.
         for c in 0..20 {
             for r in 0..8 {
@@ -1115,7 +1134,8 @@ async fn main() {
                 draw_circle(p.x, p.y, 13., color(0x543c33, 0.2));
                 draw_circle(p.x, p.y - 2., 11., cc);
                 draw_circle(p.x - 3., p.y - 5., 3., color(0xffffff, 0.9));
-                draw_text(
+                ui_text(
+                    &font,
                     &p.qty.to_string(),
                     p.x + 13.,
                     p.y + 4.,
@@ -1269,7 +1289,8 @@ async fn main() {
                     shore - 4.,
                     color(0x51dacc, 0.14),
                 );
-                draw_text(
+                ui_text(
+                    &font,
                     if game.signal_bonus > 0. {
                         "SURF LANE MARKED"
                     } else if game
@@ -1364,12 +1385,13 @@ async fn main() {
         }
         // HUD
         draw_rectangle(0., 0., W, 72., color(0x103f4a, 0.88));
-        draw_text("TIDEKEEPERS", 18., 29., 21., color(0xffe6b0, 1.));
+        ui_text(&font, "TIDEKEEPERS", 18., 29., 21., color(0xffe6b0, 1.));
         let phase = ["LOW EBB", "SWELLING SURF", "GOLDEN SURGE"][game.phase()];
-        draw_text(phase, 18., 53., 14., color(0x9be7d7, 1.));
+        ui_text(&font, phase, 18., 53., 14., color(0x9be7d7, 1.));
         let light_name = ["DAYLIGHT", "GOLDEN HOUR", "SUNSET", "BLUE HOUR"][light_phase];
-        draw_text(light_name, 18., 68., 11., color(0xffe6b0, 0.95));
-        draw_text(
+        ui_text(&font, light_name, 18., 68., 11., color(0xffe6b0, 0.95));
+        ui_text(
+            &font,
             &format!(
                 "{}  ·  HIGH TIDE IN {}",
                 format_time(game.time),
@@ -1380,7 +1402,8 @@ async fn main() {
             17.,
             color(0xfff0ce, 1.),
         );
-        draw_text(
+        ui_text(
+            &font,
             &format!(
                 "GLASS {}   WOOD {}   STAR SAND {}",
                 game.inv[0], game.inv[1], game.inv[2]
@@ -1390,7 +1413,8 @@ async fn main() {
             14.,
             color(0xc8f2e6, 1.),
         );
-        draw_text(
+        ui_text(
+            &font,
             &format!("RESCUED {:02}/{}", game.rescued, GOAL),
             790.,
             54.,
@@ -1398,7 +1422,8 @@ async fn main() {
             color(0xffe6a0, 1.),
         );
         if game.rescue_streak > 0 {
-            draw_text(
+            ui_text(
+                &font,
                 &format!("CHAIN {}/5", game.rescue_streak % 5),
                 850.,
                 68.,
@@ -1407,7 +1432,8 @@ async fn main() {
             );
         }
         let next_surf = (game.wave_period() - game.wave_clock).max(0.);
-        draw_text(
+        ui_text(
+            &font,
             &format!(
                 "SURF {:02}s  ·  GULL {:02}s",
                 next_surf as u32,
@@ -1419,6 +1445,7 @@ async fn main() {
             color(0xbde9e3, 0.92),
         );
         pill(
+            &font,
             12.,
             82.,
             178.,
@@ -1432,10 +1459,10 @@ async fn main() {
             },
             false,
         );
-        pill(199., 82., 92., 39., "+60 SEC", false);
-        pill(296., 82., 74., 39., "WAVE", false);
-        pill(375., 82., 80., 39., "GULL", false);
-        pill(460., 82., 82., 39., "PING", false);
+        pill(&font, 199., 82., 92., 39., "+60 SEC", false);
+        pill(&font, 296., 82., 74., 39., "WAVE", false);
+        pill(&font, 375., 82., 80., 39., "GULL", false);
+        pill(&font, 460., 82., 82., 39., "PING", false);
         let ability_label = if game.ability_mode {
             "TAP THE SHORE"
         } else if game.ability_cooldown <= 0. {
@@ -1443,8 +1470,17 @@ async fn main() {
         } else {
             "Q RECHARGING"
         };
-        pill(550., 82., 134., 39., ability_label, game.ability_mode);
         pill(
+            &font,
+            550.,
+            82.,
+            134.,
+            39.,
+            ability_label,
+            game.ability_mode,
+        );
+        pill(
+            &font,
             865.,
             82.,
             122.,
@@ -1454,6 +1490,7 @@ async fn main() {
         );
         draw_rectangle(0., 574., W, 76., color(0x103f4a, 0.94));
         pill(
+            &font,
             10.,
             585.,
             142.,
@@ -1461,10 +1498,11 @@ async fn main() {
             &format!("KEEPERS {} / 4", game.players),
             false,
         );
-        pill(160., 585., 128., 52., "CORALIE", game.guardian == 0);
-        pill(294., 585., 128., 52., "FINN", game.guardian == 1);
-        pill(428., 585., 128., 52., "MIRA", game.guardian == 2);
+        pill(&font, 160., 585., 128., 52., "CORALIE", game.guardian == 0);
+        pill(&font, 294., 585., 128., 52., "FINN", game.guardian == 1);
+        pill(&font, 428., 585., 128., 52., "MIRA", game.guardian == 2);
         pill(
+            &font,
             565.,
             585.,
             69.,
@@ -1473,6 +1511,7 @@ async fn main() {
             game.selected == Some(Plan::Fortress),
         );
         pill(
+            &font,
             639.,
             585.,
             69.,
@@ -1481,6 +1520,7 @@ async fn main() {
             game.selected == Some(Plan::Wall),
         );
         pill(
+            &font,
             713.,
             585.,
             69.,
@@ -1489,6 +1529,7 @@ async fn main() {
             game.selected == Some(Plan::Channel),
         );
         pill(
+            &font,
             787.,
             585.,
             69.,
@@ -1497,6 +1538,7 @@ async fn main() {
             game.selected == Some(Plan::Canopy),
         );
         pill(
+            &font,
             861.,
             585.,
             69.,
@@ -1504,7 +1546,7 @@ async fn main() {
             "BEACON",
             game.selected == Some(Plan::Beacon),
         );
-        pill(935., 585., 55., 52., "GLOW", game.lantern_mode);
+        pill(&font, 935., 585., 55., 52., "GLOW", game.lantern_mode);
         let instruction = if game.ability_mode {
             "Choose a tile for your guardian ability.".to_string()
         } else if game.lantern_mode {
@@ -1537,42 +1579,46 @@ async fn main() {
             "Gather glowing gifts · choose a shore plan · protect the hatchling route".to_string()
         };
         draw_rectangle(215., 536., 570., 27., color(0x103f4a, 0.78));
-        draw_text(&instruction, 228., 555., 13., color(0xffefcf, 1.));
+        ui_text(&font, &instruction, 228., 555., 13., color(0xffefcf, 1.));
         if game.toast_time > 0. {
             draw_rectangle(300., 496., 400., 30., color(0x103f4a, 0.9));
-            draw_text(&game.toast, 315., 516., 14., color(0xffefcf, 1.));
+            ui_text(&font, &game.toast, 315., 516., 14., color(0xffefcf, 1.));
         }
         if game.tutorial && (!game.running || game.step < 9) {
             draw_rectangle(0., 0., W, H, color(0x0a2c34, 0.49));
             draw_rectangle(276., 148., 448., 360., color(0xffedc8, 0.98));
             draw_rectangle_lines(276., 148., 448., 360., 3., color(0xc98157, 1.));
             if !game.running {
-                draw_text(
+                ui_text(
+                    &font,
                     "A LITTLE SHORE SCHOOL",
                     324.,
                     194.,
                     22.,
                     color(0x185562, 1.),
                 );
-                draw_text(
+                ui_text(
+                    &font,
                     "Guide tiny turtles home before high tide.",
                     326.,
                     232.,
                     17.,
                     color(0x31575b, 1.),
                 );
-                draw_text(
+                ui_text(
+                    &font,
                     "Gather · build · guide · care for the shore.",
                     314.,
                     261.,
                     16.,
                     color(0x31575b, 1.),
                 );
-                pill(385., 350., 230., 55., "START THE LESSON", true);
-                pill(416., 417., 170., 38., "JUMP IN", false);
+                pill(&font, 385., 350., 230., 55., "START THE LESSON", true);
+                pill(&font, 416., 417., 170., 38., "JUMP IN", false);
             } else {
-                draw_text("SHORE SCHOOL", 332., 191., 21., color(0x185562, 1.));
-                draw_text(
+                ui_text(&font, "SHORE SCHOOL", 332., 191., 21., color(0x185562, 1.));
+                ui_text(
+                    &font,
                     &format!("STEP {}/9", game.step + 1),
                     590.,
                     191.,
@@ -1590,21 +1636,24 @@ async fn main() {
                     "8 · Choose GLOW, then place a lantern.",
                     "9 · Tap PING, then mark a tile for all.",
                 ];
-                draw_text(
+                ui_text(
+                    &font,
                     steps[game.step.min(8)],
                     325.,
                     256.,
                     17.,
                     color(0x31575b, 1.),
                 );
-                draw_text(
+                ui_text(
+                    &font,
                     "Your match clock waits while you learn.",
                     329.,
                     294.,
                     14.,
                     color(0x537173, 1.),
                 );
-                draw_text(
+                ui_text(
+                    &font,
                     "Try the highlighted shore action to continue.",
                     322.,
                     390.,
@@ -1616,7 +1665,8 @@ async fn main() {
         if game.over {
             draw_rectangle(0., 0., W, H, color(0x0b3139, 0.76));
             draw_rectangle(300., 205., 400., 250., color(0xffedc8, 0.98));
-            draw_text(
+            ui_text(
+                &font,
                 if game.won {
                     "ALL TOGETHER, HOME!"
                 } else {
@@ -1627,14 +1677,15 @@ async fn main() {
                 23.,
                 color(0x185562, 1.),
             );
-            draw_text(
+            ui_text(
+                &font,
                 &format!("{} hatchlings reached the ocean", game.rescued),
                 354.,
                 306.,
                 16.,
                 color(0x31575b, 1.),
             );
-            pill(390., 366., 220., 54., "NEW SHORE", true);
+            pill(&font, 390., 366., 220., 54., "NEW SHORE", true);
         }
         // Mouse and touch input are mapped to the same shared shore; touch index gives distinct keeper cursors.
         if is_mouse_button_pressed(MouseButton::Left) {

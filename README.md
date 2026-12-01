@@ -35,6 +35,8 @@ python3 -m http.server 8000
 
 Then open `http://localhost:8000`. The browser shell and Macroquad loader are included; gameplay and rendering are Rust.
 
+The HUD uses the bundled Atkinson Hyperlegible typeface at a high-resolution glyph scale to keep small labels readable on mobile screens. The font is distributed under the SIL Open Font License; see [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt).
+
 ## Project notes
 
 See [DESIGN.md](DESIGN.md) for state flow, tuning, deterministic seeds, and the co-op model.
