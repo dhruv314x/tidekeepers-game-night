@@ -12,6 +12,8 @@ fn conf() -> Conf {
         window_width: 1000,
         window_height: 650,
         window_resizable: true,
+        // Keep HUD glyphs crisp on Retina and other high-density mobile screens.
+        high_dpi: true,
         ..Default::default()
     }
 }

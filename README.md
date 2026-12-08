@@ -37,6 +37,8 @@ Then open `http://localhost:8000`. The browser shell and Macroquad loader are in
 
 The HUD uses the bundled Atkinson Hyperlegible typeface at a high-resolution glyph scale to keep small labels readable on mobile screens. The font is distributed under the SIL Open Font License; see [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt).
 
+On high-density screens the WebAssembly canvas requests a Retina-scale framebuffer for sharper text. Portrait phones show the shore art as a full-screen backdrop around the landscape playfield; tap **Full shore view** to request fullscreen landscape where the browser supports orientation locking, or turn the phone sideways when prompted.
+
 ## Project notes
 
 See [DESIGN.md](DESIGN.md) for state flow, tuning, deterministic seeds, and the co-op model.
