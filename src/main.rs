@@ -89,7 +89,14 @@ struct Wave {
     v: f32,
     width: f32,
     warn: f32,
+    deflected: bool,
     hit: HashSet<usize>,
+}
+struct RescueSplash {
+    x: f32,
+    y: f32,
+    age: f32,
+    big: bool,
 }
 struct Gull {
     x: f32,
@@ -127,6 +134,7 @@ struct Game {
     lanterns: Vec<(f32, f32, f32)>,
     turtles: Vec<Turtle>,
     waves: Vec<Wave>,
+    splashes: Vec<RescueSplash>,
     gulls: Vec<Gull>,
     gusts: Vec<Gust>,
     patches: Vec<Patch>,
@@ -170,6 +178,7 @@ impl Game {
             lanterns: vec![],
             turtles: vec![],
             waves: vec![],
+            splashes: vec![],
             gulls: vec![],
             gusts: vec![],
             patches: vec![],
@@ -245,7 +254,7 @@ impl Game {
         590. - self.tide() * 145.
     }
     fn wave_period(&self) -> f32 {
-        [28., 17., 10.][self.phase()]
+        [22., 15., 9.][self.phase()]
     }
     fn wave_speed(&self) -> f32 {
         [58., 88., 124.][self.phase()]
@@ -291,6 +300,7 @@ impl Game {
             v,
             width,
             warn: warning,
+            deflected: false,
             hit: HashSet::new(),
         });
         self.toast("Surf building — follow the glowing lane!")
@@ -768,6 +778,10 @@ impl Game {
             return;
         }
         let d = dt * self.speed;
+        for splash in &mut self.splashes {
+            splash.age += d;
+        }
+        self.splashes.retain(|splash| splash.age < 0.95);
         self.time = (self.time + d).min(480.);
         self.ability_cooldown = (self.ability_cooldown - d).max(0.);
         self.signal_bonus = (self.signal_bonus - d).max(0.);
@@ -880,6 +894,7 @@ impl Game {
                     1.
                 };
                 if b.plan == Plan::Wall {
+                    w.deflected = true;
                     mult *= 0.42;
                     let turn = if b.x <= w.x { 1. } else { -1. };
                     w.width = (w.width * 0.7).max(180.);
@@ -908,8 +923,17 @@ impl Game {
                 remove.push(wi)
             }
         }
+        let deflected = remove.iter().filter(|&&i| self.waves[i].deflected).count();
         for i in remove.into_iter().rev() {
             self.waves.remove(i);
+        }
+        if deflected > 0 {
+            self.inv[2] += deflected as u32;
+            self.toast(if deflected == 1 {
+                "Shell turn! +1 Starlight Sand."
+            } else {
+                "Surf turned! +Starlight Sand for the team."
+            });
         }
         self.builds.retain(|b| b.hp > 0.);
         for g in &mut self.gulls {
@@ -968,7 +992,7 @@ impl Game {
                 t.path_timer = 0.7;
                 t.path_version = self.nav_version;
             }
-            let mut rescued_now = false;
+            let mut rescued_now = None;
             {
                 let t = &mut self.turtles[i];
                 t.wiggle += d * 4.;
@@ -1006,16 +1030,25 @@ impl Game {
                 t.y += dy / l * sp * d;
                 if t.y >= safe_shore - 4. {
                     t.active = false;
-                    rescued_now = true;
+                    rescued_now = Some((t.x, t.y));
                 }
             }
-            if rescued_now {
+            if let Some((x, y)) = rescued_now {
                 self.rescued += 1;
                 self.rescue_streak += 1;
                 self.streak_timer = 18.;
+                self.splashes.push(RescueSplash {
+                    x,
+                    y,
+                    age: 0.,
+                    big: false,
+                });
                 if self.rescue_streak % 5 == 0 {
                     self.inv[2] += 1;
-                    self.toast("Five-hatchling chain! +1 Starlight Sand.");
+                    if let Some(splash) = self.splashes.last_mut() {
+                        splash.big = true;
+                    }
+                    self.toast("5 SAFE! +1 STARLIGHT SAND");
                 }
                 if self.rescued >= GOAL {
                     self.over = true;
@@ -1391,12 +1424,29 @@ async fn main() {
         }
         for w in &game.waves {
             if w.warn > 0. {
+                let pulse = 0.58 + (get_time() as f32 * 5.).sin().abs() * 0.42;
                 draw_rectangle(
                     w.x - w.width / 2.,
                     shore - 24.,
                     w.width,
                     shore - 4.,
-                    color(0x51dacc, 0.14),
+                    color(0x51dacc, 0.12 + pulse * 0.08),
+                );
+                draw_line(
+                    w.x - w.width / 2.,
+                    shore - 22.,
+                    w.x - w.width / 2.,
+                    222.,
+                    2.,
+                    color(0x9ffff0, pulse * 0.72),
+                );
+                draw_line(
+                    w.x + w.width / 2.,
+                    shore - 22.,
+                    w.x + w.width / 2.,
+                    222.,
+                    2.,
+                    color(0x9ffff0, pulse * 0.72),
                 );
                 ui_text(
                     &font,
@@ -1454,6 +1504,30 @@ async fn main() {
                 2.,
                 color(0x695954, 1.),
             );
+        }
+        for splash in &game.splashes {
+            let progress = (splash.age / 0.95).clamp(0., 1.);
+            let fade = 1. - progress;
+            let scale = if splash.big { 1.35 } else { 1. };
+            draw_ellipse(
+                splash.x,
+                splash.y + 7.,
+                (12. + progress * 34.) * scale,
+                5. + progress * 9.,
+                0.,
+                color(0x66e2d0, fade * 0.4),
+            );
+            for bit in 0..7 {
+                let angle = bit as f32 * std::f32::consts::TAU / 7.;
+                let radius = (10. + progress * 35.) * scale;
+                let tint = if bit % 2 == 0 { 0xffd77e } else { 0x9cf3df };
+                draw_circle(
+                    splash.x + angle.cos() * radius,
+                    splash.y + angle.sin() * radius * 0.55 - progress * 5.,
+                    (3.2 - progress * 2.) * if splash.big { 1.15 } else { 1. },
+                    color(tint, fade),
+                );
+            }
         }
         for t in &game.turtles {
             if !t.active {
@@ -1548,12 +1622,23 @@ async fn main() {
             13.,
             color(0xf2f2d9, 1.),
         );
-        let next_surf = (game.wave_period() - game.wave_clock).max(0.);
+        let surf_status = game
+            .waves
+            .iter()
+            .filter(|wave| wave.warn > 0.)
+            .min_by(|a, b| a.warn.total_cmp(&b.warn))
+            .map(|wave| format!("IMPACT IN {:02}s", wave.warn.ceil() as u32))
+            .unwrap_or_else(|| {
+                format!(
+                    "SURF IN {:02}s",
+                    (game.wave_period() - game.wave_clock).max(0.) as u32
+                )
+            });
         ui_text(
             &font,
             &format!(
-                "SURF {:02}s  ·  GULL {:02}s",
-                next_surf as u32,
+                "{}  ·  GULL {:02}s",
+                surf_status,
                 (if game.phase() == 2 { 34. } else { 52. } - game.gull_clock).max(0.) as u32
             ),
             790.,
@@ -1566,7 +1651,7 @@ async fn main() {
             &format!("RESCUED {:02} / {}", game.rescued, GOAL),
             790.,
             47.,
-            13.,
+            12.,
             color(0xffe6a0, 1.),
         );
         rounded_rect(790., 54., 188., 6., 3., color(0x082f3a, 0.9));
@@ -1582,9 +1667,9 @@ async fn main() {
             ui_text(
                 &font,
                 &format!("CHAIN {}/5", game.rescue_streak % 5),
-                906.,
+                908.,
                 47.,
-                11.,
+                10.,
                 color(0xffd58c, 0.95),
             );
         }

@@ -24,7 +24,7 @@ Time advances from frame delta multiplied by the debug speed (1× / 2× / 4×), 
 
 Hatchlings use seeded, grid-based shortest-path routing around blocking Fortresses and Shell-Walls, with navigation refreshes after construction and as the waterline moves. Channels reduce path cost and increase movement speed by 65%; Bubble-Lantern light adds 18%. Placements that close a live route are rejected and refunded. A wave crossing their lane briefly stuns exposed hatchlings and nudges them shoreward. They are never harmed.
 
-A wave starts with a 4.5-second glowing impact lane, then advances toward the nest. Crossing structures lose durability; lanterns reduce erosion to 45%, a nearby Fortress reduces it to 65%, and Shell-Walls multiply crossing damage by 42%. Surf cadence is 28 / 17 / 10 seconds and travel speed is 58 / 88 / 124 px/sec by phase, with seeded speed variance. Gusts are visible moving sand fronts that push resource gifts and can weaken nearby channels. Gulls cross the beach and peck at channels; Canopies and lantern domes shoo them away without harming animals. Tide Beacons extend the surf warning window, and Shell-Walls visibly turn the impact lane.
+A wave starts with a 4.5-second glowing impact lane, then advances toward the nest. The lane pulses with bright edges and the HUD switches from the next-surf timer to an impact countdown. Crossing structures lose durability; lanterns reduce erosion to 45%, a nearby Fortress reduces it to 65%, and Shell-Walls multiply crossing damage by 42%. A Shell-Wall that redirects a wave earns the team 1 Starlight Sand. Surf cadence is 22 / 15 / 9 seconds and travel speed is 58 / 88 / 124 px/sec by phase, with seeded speed variance. Gusts are visible moving sand fronts that push resource gifts and can weaken nearby channels. Gulls cross the beach and peck at channels; Canopies and lantern domes shoo them away without harming animals. Tide Beacons extend the surf warning window, and Shell-Walls visibly turn the impact lane.
 
 Resource patches, wave positions/variation, gull entry sides, hatchling spawn positions, and the initial seed use a small LCG. A new shore advances the seed, so the same build and rescue choices can be replayed on a changed map.
 
@@ -44,7 +44,7 @@ Up to four players use the same world, pool, and structures. Mouse and touch map
 | Bubble-Lantern | 0 / 0 / 4 | Instant | — | Erosion shield; Mira's guidance dome is wider |
 | Reinforce | 0 / 2 / 1 | Instant | +32 max HP | Tap a finished shore plan; up to 3 levels |
 
-Starting shared pool: 18 Glass / 16 Wood / 12 Starlight Sand. Gathering gives 2 units per tap, or 3 as Mira. Every five consecutive rescues add 1 Starlight Sand. Seven hatchlings start at the nest; pairs emerge every 24 / 18 / 12 seconds by phase. The rescue target is 56.
+Starting shared pool: 18 Glass / 16 Wood / 12 Starlight Sand. Gathering gives 2 units per tap, or 3 as Mira. Rescue splashes celebrate each safe landing; every five consecutive rescues add 1 Starlight Sand. Seven hatchlings start at the nest; pairs emerge every 24 / 18 / 12 seconds by phase. The rescue target is 56.
 
 ## Tutorial and controls
 
