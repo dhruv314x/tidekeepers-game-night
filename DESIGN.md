@@ -4,6 +4,10 @@
 
 `src/main.rs` owns the whole simulation and drawing loop in a single Macroquad application. `Game` is the authoritative local state: match clock, resources, keepers, construction, hatchlings, surf, gulls, tutorial, and shared pings. Input is reduced to `Game::click` actions; `Game::update` advances the match; render code reads state without replacing gameplay data.
 
+## Visual direction
+
+The shore is rendered from a painted sunset background in `assets/tidekeepers-beach.png`; the moving waterline, foam, placements, gifts, hatchlings, and co-op pings remain live world layers. Daylight phases tint the sky while keeping the playable sand easy to read. Placement cells appear only while a build plan or lantern is selected. The HUD keeps the tide clock, shared supplies, and rescue progress together, with debug shortcuts tucked into the Tools drawer.
+
 `index.html` is the tiny canvas and loading shell. `mq_js_bundle.js` is Macroquad's browser/WASM bridge. No game rules or drawing logic live in JavaScript. GitHub Pages serves the prebuilt `tidekeepers.wasm` from the repository root.
 
 ### State flow

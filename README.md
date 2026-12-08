@@ -13,7 +13,7 @@ A small co-op beach stewardship game for **Game On Night: Imagine the Impossible
 - Select Coralie, Finn, or Mira for their role bonus and keeper ability: Coralie repairs and braces nearby plans, Finn calls an earlier surf forecast, and Mira shoos gulls while rallying hatchlings. The keeper count button cycles up to four local keepers; simultaneous touches get separate colored cursors and pings.
 - Rescue 56 hatchlings for an early win. At 8:00, high tide safely ends the match.
 
-The top debug bar includes speed cycling, +60 seconds, wave, gull, ping, keeper ability, and pause controls. Keyboard shortcuts: Space pause, W wave, G gull, P ping, Q ability, and 1–3 select a build plan. Turn a phone sideways for the full landscape shore view.
+Ping, keeper ability, and pause stay in the compact top bar. Open **Tools** for speed cycling, +60 seconds, and quick wave/gull spawns. Keyboard shortcuts: Space pause, W wave, G gull, P ping, Q ability, and 1–3 select a build plan. Turn a phone sideways for the full landscape shore view.
 
 This is local shared-screen co-op; online networking is not included.
 

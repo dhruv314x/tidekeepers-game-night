@@ -142,6 +142,7 @@ struct Game {
     step: usize,
     speed: f32,
     paused: bool,
+    debug_open: bool,
     cursors: Vec<Option<(f32, f32)>>,
     nav_version: u32,
     rescue_streak: u32,
@@ -184,6 +185,7 @@ impl Game {
             step: 0,
             speed: 1.,
             paused: false,
+            debug_open: false,
             cursors: vec![None; 4],
             nav_version: 0,
             rescue_streak: 0,
@@ -463,48 +465,83 @@ impl Game {
             });
             return;
         }
-        if hit(x, y, 12., 82., 178., 39.) {
-            self.speed = if self.speed == 1. {
-                2.
-            } else if self.speed == 2. {
-                4.
-            } else {
-                1.
-            };
+        if !self.debug_open && hit(x, y, 12., 82., 112., 39.) {
+            self.debug_open = true;
             return;
         }
-        if hit(x, y, 199., 82., 92., 39.) {
-            self.time = (self.time + 60.).min(480.);
-            return;
-        }
-        if hit(x, y, 296., 82., 74., 39.) {
-            self.spawn_wave();
-            return;
-        }
-        if hit(x, y, 375., 82., 80., 39.) {
-            self.spawn_gull();
-            return;
-        }
-        if hit(x, y, 460., 82., 82., 39.) {
-            self.ping_mode = true;
-            self.ability_mode = false;
-            self.selected = None;
-            self.lantern_mode = false;
-            return;
-        }
-        if hit(x, y, 550., 82., 134., 39.) {
-            if self.ability_cooldown <= 0. {
-                self.ability_mode = true;
+        if (82. ..121.).contains(&y) && !self.debug_open {
+            if hit(x, y, 650., 82., 82., 39.) {
+                self.ping_mode = true;
+                self.ability_mode = false;
                 self.selected = None;
                 self.lantern_mode = false;
-                self.ping_mode = false;
-                self.toast("Tap a shore tile to focus your keeper ability.");
-            } else {
-                self.toast(&format!(
-                    "Ability recharges in {}s.",
-                    self.ability_cooldown.ceil() as u32
-                ));
+            } else if hit(x, y, 738., 82., 120., 39.) {
+                if self.ability_cooldown <= 0. {
+                    self.ability_mode = true;
+                    self.selected = None;
+                    self.lantern_mode = false;
+                    self.ping_mode = false;
+                    self.toast("Tap a shore tile to focus your keeper ability.");
+                } else {
+                    self.toast(&format!(
+                        "Ability recharges in {}s.",
+                        self.ability_cooldown.ceil() as u32
+                    ));
+                }
             }
+            return;
+        }
+        if self.debug_open {
+            if hit(x, y, 710., 82., 140., 39.) {
+                self.debug_open = false;
+                return;
+            }
+            if hit(x, y, 12., 82., 178., 39.) {
+                self.speed = if self.speed == 1. {
+                    2.
+                } else if self.speed == 2. {
+                    4.
+                } else {
+                    1.
+                };
+                return;
+            }
+            if hit(x, y, 199., 82., 92., 39.) {
+                self.time = (self.time + 60.).min(480.);
+                return;
+            }
+            if hit(x, y, 296., 82., 74., 39.) {
+                self.spawn_wave();
+                return;
+            }
+            if hit(x, y, 375., 82., 80., 39.) {
+                self.spawn_gull();
+                return;
+            }
+            if hit(x, y, 460., 82., 82., 39.) {
+                self.ping_mode = true;
+                self.ability_mode = false;
+                self.selected = None;
+                self.lantern_mode = false;
+                return;
+            }
+            if hit(x, y, 550., 82., 134., 39.) {
+                if self.ability_cooldown <= 0. {
+                    self.ability_mode = true;
+                    self.selected = None;
+                    self.lantern_mode = false;
+                    self.ping_mode = false;
+                    self.toast("Tap a shore tile to focus your keeper ability.");
+                } else {
+                    self.toast(&format!(
+                        "Ability recharges in {}s.",
+                        self.ability_cooldown.ceil() as u32
+                    ));
+                }
+                return;
+            }
+        }
+        if (82. ..121.).contains(&y) {
             return;
         }
         if y > 580. && x < 156. {
@@ -997,6 +1034,24 @@ fn color(hex: u32, a: f32) -> Color {
         a,
     )
 }
+fn rounded_rect(x: f32, y: f32, w: f32, h: f32, r: f32, fill: Color) {
+    let r = r.min(w * 0.5).min(h * 0.5);
+    draw_rectangle(x + r, y, w - r * 2., h, fill);
+    draw_rectangle(x, y + r, w, h - r * 2., fill);
+    for (cx, cy) in [
+        (x + r, y + r),
+        (x + w - r, y + r),
+        (x + r, y + h - r),
+        (x + w - r, y + h - r),
+    ] {
+        draw_circle(cx, cy, r, fill);
+    }
+}
+fn soft_panel(x: f32, y: f32, w: f32, h: f32, r: f32, fill: Color, edge: Color) {
+    rounded_rect(x, y + 3., w, h, r, color(0x173a42, 0.2));
+    rounded_rect(x, y, w, h, r, edge);
+    rounded_rect(x + 1., y + 1., w - 2., h - 2., (r - 1.).max(0.), fill);
+}
 fn ui_text(font: &Font, text: impl AsRef<str>, x: f32, y: f32, size: f32, tint: Color) {
     draw_text_ex(
         text,
@@ -1014,19 +1069,23 @@ fn ui_text(font: &Font, text: impl AsRef<str>, x: f32, y: f32, size: f32, tint: 
 }
 
 fn pill(font: &Font, x: f32, y: f32, w: f32, h: f32, s: &str, active: bool) {
-    draw_rectangle(
-        x,
-        y,
-        w,
-        h,
-        if active {
-            color(0xd46c52, 0.97)
-        } else {
-            color(0x164e59, 0.9)
-        },
-    );
-    draw_rectangle_lines(x, y, w, h, 1.5, color(0xffe4a7, 0.9));
-    ui_text(font, s, x + 10., y + h * 0.66, 15., color(0xfff3d5, 1.));
+    let fill = if active {
+        color(0xc8614d, 1.)
+    } else {
+        color(0x164e59, 0.93)
+    };
+    let edge = if active {
+        color(0xffcf94, 0.9)
+    } else {
+        color(0xc6e7d6, 0.34)
+    };
+    soft_panel(x, y, w, h, 9., fill, edge);
+    if active {
+        draw_circle(x + 13., y + h * 0.5, 3., color(0xffe0a1, 1.));
+        ui_text(font, s, x + 22., y + h * 0.66, 14., color(0xfff6dc, 1.));
+    } else {
+        ui_text(font, s, x + 11., y + h * 0.66, 14., color(0xe2f0df, 1.));
+    }
 }
 
 #[macroquad::main(conf)]
@@ -1034,6 +1093,10 @@ async fn main() {
     let font = load_ttf_font("assets/fonts/AtkinsonHyperlegible-Regular.ttf")
         .await
         .expect("bundled UI font must load");
+    let beach = load_texture("assets/tidekeepers-beach.png")
+        .await
+        .expect("painted beach background must load");
+    beach.set_filter(FilterMode::Linear);
     let mut game = Game::new(0x71de2026);
     loop {
         let dt = get_frame_time().min(0.05);
@@ -1056,28 +1119,44 @@ async fn main() {
         } else {
             3
         };
-        let bg = match light_phase {
-            0 => color(0xffd17b, 1.),
-            1 => color(0xf5a978, 1.),
-            2 => color(0xe98d8d, 1.),
-            _ => color(0x657394, 1.),
+        clear_background(color(0x214453, 1.));
+        draw_texture_ex(
+            &beach,
+            0.,
+            0.,
+            WHITE,
+            DrawTextureParams {
+                dest_size: Some(vec2(W, H)),
+                source: Some(Rect::new(104., 0., 1423., 923.)),
+                ..Default::default()
+            },
+        );
+        // The art remains sunset-warm while the upper sky shifts with match time.
+        let (sky_tint, sky_alpha) = match light_phase {
+            0 => (0xffdfa0, 0.035),
+            1 => (0xf1846f, 0.08),
+            2 => (0xb55d7a, 0.15),
+            _ => (0x263c6d, 0.34),
         };
-        clear_background(bg);
-        // Golden hour sky, rolling dunes, and ocean bands.
-        draw_circle(810., 104., 42., color(0xfff0a3, 0.95));
-        draw_circle(810., 104., 64., color(0xffdc79, 0.12));
-        for i in 0..5 {
-            draw_ellipse(
-                120. + i as f32 * 220.,
-                198. + (i % 2) as f32 * 13.,
-                190.,
-                38.,
-                0.,
-                color([0xffedb5, 0xffc293, 0xffdca0][i % 3], 0.48),
+        draw_rectangle(0., 0., W, 210., color(sky_tint, sky_alpha));
+        // A small nest marker at the safe dune edge.
+        draw_ellipse(500., 248., 35., 12., 0., color(0x9e6644, 0.42));
+        draw_ellipse(500., 245., 30., 8., 0., color(0xd09558, 0.95));
+        for straw in 0..9 {
+            let angle = straw as f32 * std::f32::consts::TAU / 9.;
+            draw_line(
+                500. + angle.cos() * 13.,
+                245. + angle.sin() * 4.,
+                500. + angle.cos() * 28.,
+                245. + angle.sin() * 9.,
+                1.5,
+                color(0x9c6542, 0.85),
             );
         }
-        draw_rectangle(0., 220., W, 430., color(0xeebd79, 1.));
-        draw_ellipse(500., 269., 640., 92., 0., color(0xf6d094, 1.));
+        for egg in [-9., 0., 9.] {
+            draw_ellipse(500. + egg, 242., 5., 4., 0., color(0xfff0cf, 0.95));
+        }
+        ui_text(&font, "NEST", 520., 247., 12., color(0x80513b, 0.85));
         for gust in &game.gusts {
             let fade = (gust.left / 7.).min(0.55);
             for strand in 0..4 {
@@ -1099,28 +1178,35 @@ async fn main() {
             }
         }
         let shore = game.shore();
-        draw_rectangle(0., shore, W, 75., color(0x0f6370, 1.));
-        draw_rectangle(0., shore + 15., W, 60., color(0x0d7780, 0.75));
-        for j in 0..5 {
-            draw_line(
-                (j as f32 * 211. + game.time * 12.) % 1100. - 50.,
-                shore + 15. + j as f32 * 13.,
-                (j as f32 * 211. + game.time * 12.) % 1100. + 140.,
-                shore + 15. + j as f32 * 13.,
-                2.,
-                color(0x8ee8d0, 0.35),
+        draw_rectangle(0., shore, W, 75., color(0x0c6574, 1.));
+        draw_rectangle(0., shore + 13., W, 62., color(0x14808a, 0.9));
+        draw_rectangle(0., shore + 42., W, 34., color(0x23949a, 0.72));
+        for j in 0..8 {
+            let x = (j as f32 * 183. + game.time * (9. + j as f32 * 1.2)) % 1120. - 60.;
+            let y = shore + 14. + j as f32 * 7.5;
+            draw_ellipse(
+                x,
+                y,
+                76.,
+                3.6,
+                0.,
+                color(0xb5f7e9, 0.16 + (j % 3) as f32 * 0.035),
             );
+            draw_line(x - 52., y, x + 38., y - 1., 1.5, color(0xd6fff3, 0.38));
         }
-        draw_rectangle(0., shore, W, 12., color(0xa9fff0, 0.5));
-        draw_line(0., shore, W, shore, 3., color(0xe5fff1, 0.86));
-        ui_text(&font, "NEST", 455., 236., 15., color(0x8c533b, 0.8));
-        // Buildable tile hints taper naturally with the tide.
+        // Foam scallops make the moving tide line feel soft and legible.
+        for j in 0..34 {
+            let x = j as f32 * 31. + (game.time * 8.).sin() * 5.;
+            draw_ellipse(x, shore + 2., 17., 4.5, 0., color(0xc8fff1, 0.42));
+        }
+        draw_line(0., shore, W, shore, 2., color(0xf1fff1, 0.86));
+        // Keep the placement grid quiet until a plan is selected.
         for c in 0..20 {
             for r in 0..8 {
                 let x = c as f32 * GRID;
                 let y = 250. + r as f32 * GRID;
-                if y + GRID < shore {
-                    draw_rectangle_lines(x, y, GRID, GRID, 0.55, color(0xfff0c0, 0.14));
+                if y + GRID < shore && (game.selected.is_some() || game.lantern_mode) {
+                    draw_rectangle_lines(x, y, GRID, GRID, 0.8, color(0xfff0c0, 0.10));
                 }
             }
         }
@@ -1131,9 +1217,23 @@ async fn main() {
                     color(0xb57b53, 1.),
                     color(0xead4ff, 1.),
                 ][p.kind];
-                draw_circle(p.x, p.y, 13., color(0x543c33, 0.2));
-                draw_circle(p.x, p.y - 2., 11., cc);
-                draw_circle(p.x - 3., p.y - 5., 3., color(0xffffff, 0.9));
+                draw_circle(
+                    p.x,
+                    p.y,
+                    21.,
+                    color([0x71d7c9, 0xbe9168, 0xcab3ef][p.kind], 0.08),
+                );
+                draw_circle_lines(
+                    p.x,
+                    p.y,
+                    15.,
+                    1.,
+                    color([0xb8fff1, 0xe4c6a0, 0xf1ddff][p.kind], 0.42),
+                );
+                draw_ellipse(p.x, p.y + 7., 13., 5., 0., color(0x674939, 0.18));
+                draw_circle(p.x, p.y - 2., 10., cc);
+                draw_circle(p.x - 2., p.y - 4., 3., color(0xffffff, 0.92));
+                draw_circle(p.x + 3., p.y + 1., 2., color(0xffffff, 0.58));
                 ui_text(
                     &font,
                     &p.qty.to_string(),
@@ -1354,10 +1454,30 @@ async fn main() {
                 draw_line(t.x, t.y, next.0, next.1, 1.3, color(0x9ff4e4, 0.24));
             }
             let bob = (t.wiggle * 2.).sin() * 2.;
-            draw_ellipse(t.x, t.y + bob, 12., 9., 0., color(0x397c66, 1.));
-            draw_circle(t.x, t.y + bob - 2., 8., color(0x72b88e, 1.));
-            draw_circle(t.x - 2., t.y + bob - 2., 3., color(0x418364, 1.));
-            draw_circle(t.x + 5., t.y + bob - 4., 1.5, color(0x143f4b, 1.));
+            draw_ellipse(t.x, t.y + bob + 8., 13., 4., 0., color(0x334d4a, 0.16));
+            draw_ellipse(t.x - 6., t.y + bob + 4., 5., 3., -0.35, color(0x79b98c, 1.));
+            draw_ellipse(t.x + 6., t.y + bob + 4., 5., 3., 0.35, color(0x79b98c, 1.));
+            draw_ellipse(t.x, t.y + bob, 13., 9., 0., color(0x286a5b, 1.));
+            draw_ellipse(t.x, t.y + bob - 1., 9., 6., 0., color(0x81c797, 1.));
+            draw_line(
+                t.x - 5.,
+                t.y + bob - 1.,
+                t.x + 5.,
+                t.y + bob - 1.,
+                0.8,
+                color(0x4e9275, 0.8),
+            );
+            draw_line(
+                t.x,
+                t.y + bob - 6.,
+                t.x,
+                t.y + bob + 4.,
+                0.8,
+                color(0x4e9275, 0.8),
+            );
+            draw_circle(t.x + 10., t.y + bob - 1., 5., color(0x9bd39f, 1.));
+            draw_circle(t.x + 11., t.y + bob - 3., 1.35, color(0x143f4b, 1.));
+            draw_circle(t.x + 13., t.y + bob + 1., 1.1, color(0xf3d29b, 0.9));
         }
         for p in &game.pings {
             let rad = 12. + p.age * 38.;
@@ -1383,54 +1503,42 @@ async fn main() {
                 );
             }
         }
-        // HUD
-        draw_rectangle(0., 0., W, 72., color(0x103f4a, 0.88));
-        ui_text(&font, "TIDEKEEPERS", 18., 29., 21., color(0xffe6b0, 1.));
+        // Quiet, layered HUD: objective first; developer shortcuts stay tucked away.
+        soft_panel(
+            8.,
+            7.,
+            984.,
+            62.,
+            13.,
+            color(0x123f49, 0.96),
+            color(0xe8d5a9, 0.28),
+        );
+        draw_circle(32., 37., 17., color(0x276f70, 1.));
+        draw_ellipse(31., 37., 8., 5., 0., color(0x9de0ac, 1.));
+        draw_circle(37., 35., 4., color(0xb6e9ac, 1.));
+        draw_circle(38., 34., 1., color(0x143f49, 1.));
+        ui_text(&font, "TIDEKEEPERS", 57., 31., 20., color(0xffedc7, 1.));
         let phase = ["LOW EBB", "SWELLING SURF", "GOLDEN SURGE"][game.phase()];
-        ui_text(&font, phase, 18., 53., 14., color(0x9be7d7, 1.));
         let light_name = ["DAYLIGHT", "GOLDEN HOUR", "SUNSET", "BLUE HOUR"][light_phase];
-        ui_text(&font, light_name, 18., 68., 11., color(0xffe6b0, 0.95));
+        ui_text(&font, phase, 58., 50., 12., color(0xa8e4d5, 1.));
+        ui_text(&font, light_name, 58., 63., 10., color(0xffcf91, 0.92));
+        rounded_rect(290., 13., 238., 49., 11., color(0x0b343e, 0.62));
         ui_text(
             &font,
-            &format!(
-                "{}  ·  HIGH TIDE IN {}",
-                format_time(game.time),
-                format_time(480. - game.time)
-            ),
-            326.,
-            28.,
-            17.,
-            color(0xfff0ce, 1.),
+            &format_time(game.time),
+            305.,
+            38.,
+            21.,
+            color(0xffe4a9, 1.),
         );
         ui_text(
             &font,
-            &format!(
-                "GLASS {}   WOOD {}   STAR SAND {}",
-                game.inv[0], game.inv[1], game.inv[2]
-            ),
-            326.,
-            52.,
-            14.,
-            color(0xc8f2e6, 1.),
+            &format!("HIGH TIDE IN {}", format_time(480. - game.time)),
+            369.,
+            36.,
+            13.,
+            color(0xf2f2d9, 1.),
         );
-        ui_text(
-            &font,
-            &format!("RESCUED {:02}/{}", game.rescued, GOAL),
-            790.,
-            54.,
-            15.,
-            color(0xffe6a0, 1.),
-        );
-        if game.rescue_streak > 0 {
-            ui_text(
-                &font,
-                &format!("CHAIN {}/5", game.rescue_streak % 5),
-                850.,
-                68.,
-                11.,
-                color(0xffd58c, 0.95),
-            );
-        }
         let next_surf = (game.wave_period() - game.wave_clock).max(0.);
         ui_text(
             &font,
@@ -1439,46 +1547,122 @@ async fn main() {
                 next_surf as u32,
                 (if game.phase() == 2 { 34. } else { 52. } - game.gull_clock).max(0.) as u32
             ),
-            792.,
-            28.,
-            12.,
-            color(0xbde9e3, 0.92),
+            790.,
+            27.,
+            11.,
+            color(0xbde9e3, 0.96),
         );
-        pill(
+        ui_text(
             &font,
+            &format!("RESCUED {:02} / {}", game.rescued, GOAL),
+            790.,
+            47.,
+            13.,
+            color(0xffe6a0, 1.),
+        );
+        rounded_rect(790., 54., 188., 6., 3., color(0x082f3a, 0.9));
+        rounded_rect(
+            790.,
+            54.,
+            188. * (game.rescued as f32 / GOAL as f32),
+            6.,
+            3.,
+            color(0xf6bf69, 1.),
+        );
+        if game.rescue_streak > 0 {
+            ui_text(
+                &font,
+                &format!("CHAIN {}/5", game.rescue_streak % 5),
+                906.,
+                47.,
+                11.,
+                color(0xffd58c, 0.95),
+            );
+        }
+        draw_circle(551., 27., 4., color(0x89e1d1, 1.));
+        ui_text(
+            &font,
+            &format!("GLASS {}", game.inv[0]),
+            562.,
+            31.,
             12.,
-            82.,
-            178.,
-            39.,
-            if game.speed == 1. {
-                "SPEED 1×"
-            } else if game.speed == 2. {
-                "SPEED 2×"
+            color(0xd7f1dc, 1.),
+        );
+        draw_circle(641., 27., 4., color(0xd69a68, 1.));
+        ui_text(
+            &font,
+            &format!("WOOD {}", game.inv[1]),
+            652.,
+            31.,
+            12.,
+            color(0xf3dfc0, 1.),
+        );
+        draw_circle(728., 27., 4., color(0xe2c9f3, 1.));
+        ui_text(
+            &font,
+            &format!("STAR {}", game.inv[2]),
+            739.,
+            31.,
+            12.,
+            color(0xf0e4fb, 1.),
+        );
+        if game.debug_open {
+            pill(
+                &font,
+                12.,
+                82.,
+                178.,
+                39.,
+                if game.speed == 1. {
+                    "SPEED 1×"
+                } else if game.speed == 2. {
+                    "SPEED 2×"
+                } else {
+                    "SPEED 4×"
+                },
+                false,
+            );
+            pill(&font, 199., 82., 92., 39., "+60 SEC", false);
+            pill(&font, 296., 82., 74., 39., "WAVE", false);
+            pill(&font, 375., 82., 80., 39., "GULL", false);
+            pill(&font, 460., 82., 82., 39., "PING", false);
+            let ability_label = if game.ability_mode {
+                "TAP THE SHORE"
+            } else if game.ability_cooldown <= 0. {
+                "Q ABILITY · READY"
             } else {
-                "SPEED 4×"
-            },
-            false,
-        );
-        pill(&font, 199., 82., 92., 39., "+60 SEC", false);
-        pill(&font, 296., 82., 74., 39., "WAVE", false);
-        pill(&font, 375., 82., 80., 39., "GULL", false);
-        pill(&font, 460., 82., 82., 39., "PING", false);
-        let ability_label = if game.ability_mode {
-            "TAP THE SHORE"
-        } else if game.ability_cooldown <= 0. {
-            "Q ABILITY · READY"
+                "Q RECHARGING"
+            };
+            pill(
+                &font,
+                550.,
+                82.,
+                134.,
+                39.,
+                ability_label,
+                game.ability_mode,
+            );
+            pill(&font, 710., 82., 140., 39., "CLOSE TOOLS", true);
         } else {
-            "Q RECHARGING"
-        };
-        pill(
-            &font,
-            550.,
-            82.,
-            134.,
-            39.,
-            ability_label,
-            game.ability_mode,
-        );
+            pill(&font, 12., 82., 112., 39., "TOOLS", false);
+            pill(&font, 650., 82., 82., 39., "PING", game.ping_mode);
+            let ability_label = if game.ability_mode {
+                "TAP A TILE"
+            } else if game.ability_cooldown <= 0. {
+                "ABILITY READY"
+            } else {
+                "RECHARGING"
+            };
+            pill(
+                &font,
+                738.,
+                82.,
+                120.,
+                39.,
+                ability_label,
+                game.ability_mode,
+            );
+        }
         pill(
             &font,
             865.,
@@ -1488,7 +1672,16 @@ async fn main() {
             if game.paused { "RESUME" } else { "PAUSE" },
             false,
         );
-        draw_rectangle(0., 574., W, 76., color(0x103f4a, 0.94));
+        soft_panel(
+            8.,
+            575.,
+            984.,
+            68.,
+            13.,
+            color(0x123f49, 0.98),
+            color(0xe8d5a9, 0.24),
+        );
+        draw_line(557., 589., 557., 630., 1., color(0xd6e4cf, 0.24));
         pill(
             &font,
             10.,
@@ -1501,13 +1694,16 @@ async fn main() {
         pill(&font, 160., 585., 128., 52., "CORALIE", game.guardian == 0);
         pill(&font, 294., 585., 128., 52., "FINN", game.guardian == 1);
         pill(&font, 428., 585., 128., 52., "MIRA", game.guardian == 2);
+        ui_text(&font, "TIDE MASON", 172., 632., 9., color(0xe4d7bd, 0.86));
+        ui_text(&font, "DRIFT-WRIGHT", 306., 632., 9., color(0xe4d7bd, 0.86));
+        ui_text(&font, "DUNE WEAVER", 440., 632., 9., color(0xe4d7bd, 0.86));
         pill(
             &font,
             565.,
             585.,
             69.,
             52.,
-            "ANCH",
+            "FORT",
             game.selected == Some(Plan::Fortress),
         );
         pill(
@@ -1578,16 +1774,41 @@ async fn main() {
         } else {
             "Gather glowing gifts · choose a shore plan · protect the hatchling route".to_string()
         };
-        draw_rectangle(215., 536., 570., 27., color(0x103f4a, 0.78));
-        ui_text(&font, &instruction, 228., 555., 13., color(0xffefcf, 1.));
+        soft_panel(
+            215.,
+            535.,
+            570.,
+            29.,
+            9.,
+            color(0x123f49, 0.86),
+            color(0xe8d5a9, 0.32),
+        );
+        ui_text(&font, &instruction, 230., 554., 13., color(0xffefcf, 1.));
         if game.toast_time > 0. {
-            draw_rectangle(300., 496., 400., 30., color(0x103f4a, 0.9));
-            ui_text(&font, &game.toast, 315., 516., 14., color(0xffefcf, 1.));
+            soft_panel(
+                300.,
+                494.,
+                400.,
+                34.,
+                10.,
+                color(0x123f49, 0.96),
+                color(0xffdb9d, 0.58),
+            );
+            ui_text(&font, &game.toast, 318., 516., 14., color(0xffefcf, 1.));
         }
         if game.tutorial && (!game.running || game.step < 9) {
-            draw_rectangle(0., 0., W, H, color(0x0a2c34, 0.49));
-            draw_rectangle(276., 148., 448., 360., color(0xffedc8, 0.98));
-            draw_rectangle_lines(276., 148., 448., 360., 3., color(0xc98157, 1.));
+            draw_rectangle(0., 0., W, H, color(0x183746, 0.34));
+            soft_panel(
+                276.,
+                148.,
+                448.,
+                360.,
+                18.,
+                color(0xfff0d3, 0.99),
+                color(0xc98157, 0.88),
+            );
+            rounded_rect(294., 164., 5., 326., 2., color(0xd67a58, 0.85));
+            draw_circle(680., 180., 10., color(0xf4c674, 0.65));
             if !game.running {
                 ui_text(
                     &font,
@@ -1613,6 +1834,29 @@ async fn main() {
                     16.,
                     color(0x31575b, 1.),
                 );
+                soft_panel(
+                    370.,
+                    285.,
+                    260.,
+                    54.,
+                    13.,
+                    color(0xf8dfb6, 1.),
+                    color(0xe6c18d, 0.72),
+                );
+                for (x, y) in [(435., 312.), (500., 304.), (565., 312.)] {
+                    draw_ellipse(x, y + 10., 15., 4., 0., color(0x806348, 0.17));
+                    draw_ellipse(x - 6., y + 4., 5., 3., -0.3, color(0x79b98c, 1.));
+                    draw_ellipse(x + 6., y + 4., 5., 3., 0.3, color(0x79b98c, 1.));
+                    draw_ellipse(x, y, 12., 8., 0., color(0x286a5b, 1.));
+                    draw_ellipse(x, y - 1., 8., 5., 0., color(0x81c797, 1.));
+                    draw_line(x - 4., y - 1., x + 4., y - 1., 0.8, color(0x4e9275, 0.8));
+                    draw_line(x, y - 5., x, y + 4., 0.8, color(0x4e9275, 0.8));
+                    draw_circle(x + 9., y - 1., 4.5, color(0x9bd39f, 1.));
+                    draw_circle(x + 10., y - 3., 1.2, color(0x143f4b, 1.));
+                }
+                for sparkle in [(397., 300.), (604., 327.)] {
+                    draw_circle(sparkle.0, sparkle.1, 2., color(0x66cfc0, 0.9));
+                }
                 pill(&font, 385., 350., 230., 55., "START THE LESSON", true);
                 pill(&font, 416., 417., 170., 38., "JUMP IN", false);
             } else {
@@ -1656,15 +1900,84 @@ async fn main() {
                     &font,
                     "Try the highlighted shore action to continue.",
                     322.,
-                    390.,
+                    444.,
                     15.,
                     color(0x31575b, 1.),
                 );
+                let captions = [
+                    "CHOOSE YOUR GUARDIAN",
+                    "SHARED SHORE RESOURCES",
+                    "SAFE HATCHLING ROUTE",
+                    "SOFTEN BREAKING SURF",
+                    "SEE SURF COMING",
+                    "SHOO CURIOUS GULLS",
+                    "USE A GUARDIAN GIFT",
+                    "LIGHT THE SAFE ROUTE",
+                    "SEND A TEAM PING",
+                ];
+                soft_panel(
+                    324.,
+                    350.,
+                    352.,
+                    46.,
+                    11.,
+                    color(0xf8dfb6, 1.),
+                    color(0xe6c18d, 0.7),
+                );
+                draw_circle(
+                    345.,
+                    373.,
+                    9.,
+                    color([0xc8614d, 0x7ccfc1, 0xd9b6ef][game.step % 3], 1.),
+                );
+                draw_circle(345., 373., 3., color(0xfff2d6, 1.));
+                ui_text(
+                    &font,
+                    captions[game.step.min(8)],
+                    362.,
+                    378.,
+                    13.,
+                    color(0x31575b, 1.),
+                );
+                for dot in 0..9 {
+                    draw_circle(
+                        347. + dot as f32 * 38.,
+                        411.,
+                        3.5,
+                        color(if dot <= game.step { 0xc8614d } else { 0xd3b88f }, 0.9),
+                    );
+                }
+            }
+        }
+        if game.tutorial && game.running && game.step < 9 {
+            let pulse = 0.48 + (get_time() as f32 * 4.).sin().abs() * 0.42;
+            match game.step {
+                0 => draw_rectangle_lines(157., 582., 401., 58., 3., color(0xffd271, pulse)),
+                1 => {
+                    if let Some(patch) = game.patches.iter().find(|patch| patch.qty > 0) {
+                        draw_circle_lines(patch.x, patch.y, 22., 3., color(0xffd271, pulse));
+                    }
+                }
+                2 => draw_rectangle_lines(710., 582., 75., 58., 3., color(0xffd271, pulse)),
+                3 => draw_rectangle_lines(636., 582., 75., 58., 3., color(0xffd271, pulse)),
+                4 => draw_rectangle_lines(858., 582., 75., 58., 3., color(0xffd271, pulse)),
+                5 => draw_rectangle_lines(784., 582., 75., 58., 3., color(0xffd271, pulse)),
+                6 => draw_rectangle_lines(735., 79., 126., 45., 3., color(0xffd271, pulse)),
+                7 => draw_rectangle_lines(932., 582., 61., 58., 3., color(0xffd271, pulse)),
+                _ => draw_rectangle_lines(647., 79., 88., 45., 3., color(0xffd271, pulse)),
             }
         }
         if game.over {
             draw_rectangle(0., 0., W, H, color(0x0b3139, 0.76));
-            draw_rectangle(300., 205., 400., 250., color(0xffedc8, 0.98));
+            soft_panel(
+                300.,
+                205.,
+                400.,
+                250.,
+                18.,
+                color(0xfff0d3, 0.99),
+                color(0xc98157, 0.88),
+            );
             ui_text(
                 &font,
                 if game.won {
