@@ -6,7 +6,7 @@ A small co-op beach stewardship game for **Game On Night: Imagine the Impossible
 
 ## Play
 
-- Press **Start the lesson** to learn the controls, or **Jump in**.
+- Press **Try the quick tutorial** for three basics—choose a keeper, gather once, and place a path—or **Skip · play now** to start immediately. Skip is also available during the tutorial.
 - Tap a glowing patch to gather Sea Glass, Driftwood, or Starlight Sand into the shared pool.
 - Choose **Anchor**, **Shell**, **Path**, **Cover**, or **Beacon** in the bottom bar, then tap a dry tile to build. The info strip shows each plan cost and role; tap an existing plan to reinforce it.
 - Choose **Glow**, then tap sand to place a Bubble-Lantern. Choose **Ping** in the top bar, then mark any tile to signal your team. Tap **Q Ability**, then choose a target tile to use your keeper’s cooldown skill.

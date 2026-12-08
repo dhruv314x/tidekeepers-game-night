@@ -215,6 +215,10 @@ impl Game {
         (self.seed >> 8) as f32 / 16_777_216.
     }
     fn toast(&mut self, s: &str) {
+        if self.tutorial && self.running {
+            self.toast_time = 0.;
+            return;
+        }
         self.toast = s.into();
         self.toast_time = 2.4
     }
@@ -426,15 +430,13 @@ impl Game {
         if !self.tutorial {
             return;
         }
-        let sequence = [0, 1, 2, 3, 6, 7, 8, 4, 5];
+        let sequence = [0, 1, 2];
         let expect = sequence[self.step.min(sequence.len() - 1)];
         if a == expect {
             self.step += 1;
             if self.step >= sequence.len() {
                 self.tutorial = false;
-                self.toast("Lesson complete! The shore is yours.")
-            } else {
-                self.toast("Nice! Keep going with the shore lesson.")
+                self.toast("That’s it! Guide the hatchlings to the sea.")
             }
         }
     }
@@ -443,11 +445,16 @@ impl Game {
             if hit(x, y, 390., 350., 220., 55.) {
                 self.running = true;
                 self.step = 0;
-                self.toast("Choose a guardian, then gather and build together.")
-            } else if hit(x, y, 416., 417., 170., 38.) {
+                self.toast("Choose any keeper at the bottom.")
+            } else if hit(x, y, 406., 417., 188., 38.) {
                 self.running = true;
                 self.tutorial = false
             }
+            return;
+        }
+        if self.tutorial && self.running && hit(x, y, 406., 253., 188., 38.) {
+            self.tutorial = false;
+            self.toast("Tutorial skipped. Guide the hatchlings to the sea!");
             return;
         }
         if self.over {
@@ -712,6 +719,7 @@ impl Game {
                 return;
             }
             self.selected = None;
+            self.toast("Blueprint set — it will form over a moment.");
             self.lesson(match plan {
                 Plan::Channel => 2,
                 Plan::Wall => 3,
@@ -719,7 +727,6 @@ impl Game {
                 Plan::Canopy => 7,
                 _ => 99,
             });
-            self.toast("Blueprint set — it will form over a moment.");
             return;
         }
         if let Some(b) = self
@@ -1798,23 +1805,35 @@ async fn main() {
             );
             ui_text(&font, &game.toast, 318., 516., 14., color(0xffefcf, 1.));
         }
-        if game.tutorial && (!game.running || game.step < 9) {
-            draw_rectangle(0., 0., W, H, color(0x183746, 0.34));
-            soft_panel(
-                276.,
-                148.,
-                448.,
-                360.,
-                18.,
-                color(0xfff0d3, 0.99),
-                color(0xc98157, 0.88),
-            );
-            rounded_rect(294., 164., 5., 326., 2., color(0xd67a58, 0.85));
-            draw_circle(680., 180., 10., color(0xf4c674, 0.65));
+        if game.tutorial && (!game.running || game.step < 3) {
+            if game.running {
+                soft_panel(
+                    320.,
+                    142.,
+                    360.,
+                    162.,
+                    16.,
+                    color(0xfff0d3, 0.98),
+                    color(0xc98157, 0.88),
+                );
+            } else {
+                draw_rectangle(0., 0., W, H, color(0x183746, 0.34));
+                soft_panel(
+                    276.,
+                    148.,
+                    448.,
+                    360.,
+                    18.,
+                    color(0xfff0d3, 0.99),
+                    color(0xc98157, 0.88),
+                );
+                rounded_rect(294., 164., 5., 326., 2., color(0xd67a58, 0.85));
+                draw_circle(680., 180., 10., color(0xf4c674, 0.65));
+            }
             if !game.running {
                 ui_text(
                     &font,
-                    "A LITTLE SHORE SCHOOL",
+                    "GET THEM SAFELY TO THE SEA",
                     324.,
                     194.,
                     22.,
@@ -1822,7 +1841,7 @@ async fn main() {
                 );
                 ui_text(
                     &font,
-                    "Guide tiny turtles home before high tide.",
+                    "Build one safe path from the dune to the water.",
                     326.,
                     232.,
                     17.,
@@ -1830,7 +1849,7 @@ async fn main() {
                 );
                 ui_text(
                     &font,
-                    "Gather · build · guide · care for the shore.",
+                    "Gather gifts to build more shore plans.",
                     314.,
                     261.,
                     16.,
@@ -1859,99 +1878,50 @@ async fn main() {
                 for sparkle in [(397., 300.), (604., 327.)] {
                     draw_circle(sparkle.0, sparkle.1, 2., color(0x66cfc0, 0.9));
                 }
-                pill(&font, 385., 350., 230., 55., "START THE LESSON", true);
-                pill(&font, 416., 417., 170., 38., "JUMP IN", false);
+                pill(&font, 385., 350., 230., 55., "TRY THE QUICK TUTORIAL", true);
+                pill(&font, 406., 417., 188., 38., "SKIP · PLAY NOW", false);
             } else {
-                ui_text(&font, "SHORE SCHOOL", 332., 191., 21., color(0x185562, 1.));
                 ui_text(
                     &font,
-                    &format!("STEP {}/9", game.step + 1),
-                    590.,
-                    191.,
+                    "THREE QUICK STEPS",
+                    345.,
+                    177.,
+                    18.,
+                    color(0x185562, 1.),
+                );
+                ui_text(
+                    &font,
+                    &format!("{} OF 3", game.step + 1),
+                    602.,
+                    177.,
                     13.,
                     color(0xc98157, 1.),
                 );
                 let steps = [
-                    "1 · Tap a keeper card at the bottom.",
-                    "2 · Tap a glowing gift to gather it.",
-                    "3 · Choose PATH, then place on dry sand.",
-                    "4 · Choose SHELL, then place a wall.",
-                    "5 · Choose BEACON for surf warnings.",
-                    "6 · Choose COVER to shoo gulls away.",
-                    "7 · Tap Q ABILITY, then choose a tile.",
-                    "8 · Choose GLOW, then place a lantern.",
-                    "9 · Tap PING, then mark a tile for all.",
+                    "Choose any keeper along the bottom.",
+                    "Tap one glowing gift to gather supplies.",
+                    "Choose PATH, then tap dry sand.",
                 ];
                 ui_text(
                     &font,
-                    steps[game.step.min(8)],
-                    325.,
-                    256.,
-                    17.,
+                    steps[game.step.min(2)],
+                    345.,
+                    220.,
+                    16.,
                     color(0x31575b, 1.),
                 );
                 ui_text(
                     &font,
-                    "Your match clock waits while you learn.",
-                    329.,
-                    294.,
-                    14.,
+                    "Your match timer is paused.",
+                    345.,
+                    244.,
+                    13.,
                     color(0x537173, 1.),
                 );
-                ui_text(
-                    &font,
-                    "Try the highlighted shore action to continue.",
-                    322.,
-                    444.,
-                    15.,
-                    color(0x31575b, 1.),
-                );
-                let captions = [
-                    "CHOOSE YOUR GUARDIAN",
-                    "SHARED SHORE RESOURCES",
-                    "SAFE HATCHLING ROUTE",
-                    "SOFTEN BREAKING SURF",
-                    "SEE SURF COMING",
-                    "SHOO CURIOUS GULLS",
-                    "USE A GUARDIAN GIFT",
-                    "LIGHT THE SAFE ROUTE",
-                    "SEND A TEAM PING",
-                ];
-                soft_panel(
-                    324.,
-                    350.,
-                    352.,
-                    46.,
-                    11.,
-                    color(0xf8dfb6, 1.),
-                    color(0xe6c18d, 0.7),
-                );
-                draw_circle(
-                    345.,
-                    373.,
-                    9.,
-                    color([0xc8614d, 0x7ccfc1, 0xd9b6ef][game.step % 3], 1.),
-                );
-                draw_circle(345., 373., 3., color(0xfff2d6, 1.));
-                ui_text(
-                    &font,
-                    captions[game.step.min(8)],
-                    362.,
-                    378.,
-                    13.,
-                    color(0x31575b, 1.),
-                );
-                for dot in 0..9 {
-                    draw_circle(
-                        347. + dot as f32 * 38.,
-                        411.,
-                        3.5,
-                        color(if dot <= game.step { 0xc8614d } else { 0xd3b88f }, 0.9),
-                    );
-                }
+                pill(&font, 406., 253., 188., 38., "SKIP TUTORIAL", false);
             }
         }
-        if game.tutorial && game.running && game.step < 9 {
+        if game.tutorial && game.running && game.step < 3 {
             let pulse = 0.48 + (get_time() as f32 * 4.).sin().abs() * 0.42;
             match game.step {
                 0 => draw_rectangle_lines(157., 582., 401., 58., 3., color(0xffd271, pulse)),
@@ -1962,11 +1932,7 @@ async fn main() {
                 }
                 2 => draw_rectangle_lines(710., 582., 75., 58., 3., color(0xffd271, pulse)),
                 3 => draw_rectangle_lines(636., 582., 75., 58., 3., color(0xffd271, pulse)),
-                4 => draw_rectangle_lines(858., 582., 75., 58., 3., color(0xffd271, pulse)),
-                5 => draw_rectangle_lines(784., 582., 75., 58., 3., color(0xffd271, pulse)),
-                6 => draw_rectangle_lines(735., 79., 126., 45., 3., color(0xffd271, pulse)),
-                7 => draw_rectangle_lines(932., 582., 61., 58., 3., color(0xffd271, pulse)),
-                _ => draw_rectangle_lines(647., 79., 88., 45., 3., color(0xffd271, pulse)),
+                _ => draw_rectangle_lines(710., 582., 75., 58., 3., color(0xffd271, pulse)),
             }
         }
         if game.over {
