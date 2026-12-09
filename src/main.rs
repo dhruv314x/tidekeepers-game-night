@@ -66,7 +66,6 @@ struct Turtle {
     wiggle: f32,
     path: Vec<(f32, f32)>,
     path_at: usize,
-    path_timer: f32,
     path_version: u32,
 }
 struct Pulse {
@@ -269,7 +268,6 @@ impl Game {
             wiggle,
             path: vec![],
             path_at: 0,
-            path_timer: 0.,
             path_version: 0,
         });
     }
@@ -936,22 +934,21 @@ impl Game {
                 self.turtles[i].stun = (self.turtles[i].stun - d).max(0.);
                 continue;
             }
-            let needs_route = self.turtles[i].path_timer <= d
-                || self.turtles[i].path_version != self.nav_version
-                || self.turtles[i].path_at >= self.turtles[i].path.len();
+            // Keep following the route until it changes. Re-snapping to the nearest grid
+            // point every fraction of a second made hatchlings reverse at each waypoint.
+            let needs_route =
+                self.turtles[i].path.is_empty() || self.turtles[i].path_version != self.nav_version;
             if needs_route {
                 let route = self.route_for(self.turtles[i].x, self.turtles[i].y);
                 let t = &mut self.turtles[i];
                 t.path = route;
                 t.path_at = 0;
-                t.path_timer = 0.7;
                 t.path_version = self.nav_version;
             }
             let mut rescued_now = None;
             {
                 let t = &mut self.turtles[i];
                 t.wiggle += d * 4.;
-                t.path_timer -= d;
                 while t.path_at < t.path.len()
                     && (t.path[t.path_at].0 - t.x).hypot(t.path[t.path_at].1 - t.y) < 7.
                 {
@@ -961,7 +958,7 @@ impl Game {
                     .path
                     .get(t.path_at)
                     .copied()
-                    .unwrap_or((500. + t.wiggle.sin() * 48., 605.));
+                    .unwrap_or((500. + t.wiggle.sin() * 48., safe_shore + 62.));
                 let guide = self
                     .lanterns
                     .iter()
@@ -983,7 +980,8 @@ impl Game {
                     * if rally { 1.35 } else { 1. };
                 t.x += dx / l * sp * d;
                 t.y += dy / l * sp * d;
-                if t.y >= safe_shore - 4. {
+                // Let the whole hatchling cross the foam line before the rescue splash.
+                if t.y >= safe_shore + 30. {
                     t.active = false;
                     rescued_now = Some((t.x, t.y));
                 }
