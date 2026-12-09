@@ -8,7 +8,7 @@
 
 The shore is rendered from a painted sunset background in `assets/tidekeepers-beach.png`; the moving waterline, foam, placements, gifts, hatchlings, and co-op pings remain live world layers. Daylight phases tint the sky while keeping the playable sand easy to read. Placement cells appear only while a build plan or lantern is selected. The HUD keeps the tide clock, shared supplies, and rescue progress together, with debug shortcuts tucked into the Tools drawer.
 
-`index.html` is the tiny canvas and loading shell. `mq_js_bundle.js` is Macroquad's browser/WASM bridge. No game rules or drawing logic live in JavaScript. GitHub Pages serves the prebuilt `tidekeepers.wasm` from the repository root.
+`index.html` is the tiny canvas and loading shell. Its animated shore card stays visible until the game canvas is initialized. `mq_js_bundle.js` is Macroquad's browser/WASM bridge. No game rules or drawing logic live in JavaScript. GitHub Pages serves the prebuilt `tidekeepers.wasm` from the repository root.
 
 ### State flow
 
@@ -24,9 +24,9 @@ Time advances from frame delta multiplied by the debug speed (1× / 2× / 4×), 
 
 Hatchlings use seeded, grid-based shortest-path routing around blocking Fortresses and Shell-Walls, with navigation refreshes after construction and as the waterline moves. Channels reduce path cost and increase movement speed by 65%; Bubble-Lantern light adds 18%. Placements that close a live route are rejected and refunded. A wave crossing their lane briefly stuns exposed hatchlings and nudges them shoreward. They are never harmed.
 
-A wave starts with a 4.5-second glowing impact lane, then advances toward the nest. The lane pulses with bright edges and the HUD switches from the next-surf timer to an impact countdown. Crossing structures lose durability; lanterns reduce erosion to 45%, a nearby Fortress reduces it to 65%, and Shell-Walls multiply crossing damage by 42%. A Shell-Wall that redirects a wave earns the team 1 Starlight Sand. Surf cadence is 22 / 15 / 9 seconds and travel speed is 58 / 88 / 124 px/sec by phase, with seeded speed variance. Gusts are visible moving sand fronts that push resource gifts and can weaken nearby channels. Gulls cross the beach and peck at channels; Canopies and lantern domes shoo them away without harming animals. Tide Beacons extend the surf warning window, and Shell-Walls visibly turn the impact lane.
+A wave starts with a 4.5-second glowing impact lane, then advances toward the nest. The lane pulses with bright edges and the HUD switches from the next-surf timer to an impact countdown. The advancing surf has an animated aqua body, rolling crest, and moving foam. Crossing structures lose durability; lanterns reduce erosion to 45%, a nearby Fortress reduces it to 65%, and Shell-Walls multiply crossing damage by 42%. A Shell-Wall that redirects a wave earns the team 1 Starlight Sand. Surf cadence is 22 / 15 / 9 seconds and travel speed is 58 / 88 / 124 px/sec by phase, with seeded speed variance. Gusts are visible moving sand fronts that push resource gifts and can weaken nearby channels. Gulls cross the beach with a white body, hooked beak, split tail, and flapping wings; they peck at channels. Canopies and lantern domes shoo them away without harming animals. Tide Beacons extend the surf warning window, and Shell-Walls visibly turn the impact lane.
 
-Resource patches, wave positions/variation, gull entry sides, hatchling spawn positions, and the initial seed use a small LCG. A new shore advances the seed, so the same build and rescue choices can be replayed on a changed map.
+Resource patches, wave positions/variation, gull entry sides, hatchling spawn positions, and the initial seed use a small LCG. A new shore advances the seed, so the same build and rescue choices can be replayed on a changed map. Hatchlings have four independently paddling flippers and bob as they move toward the sea.
 
 ### Shared-screen co-op
 

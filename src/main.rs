@@ -1467,42 +1467,120 @@ async fn main() {
                     color(0xefffff, 1.),
                 );
             } else {
-                draw_ellipse(
-                    w.x,
-                    w.y,
-                    w.width * 0.54,
-                    19.,
-                    0.,
-                    color(0x64e1d1, warn_alpha(w)),
-                );
-                draw_ellipse(
-                    w.x,
-                    w.y - 5.,
-                    w.width * 0.51,
-                    10.,
-                    0.,
-                    color(0xdafff5, 0.72),
-                );
+                let now = get_time() as f32;
+                let segments = 22;
+                let left = w.x - w.width * 0.55;
+                let step = w.width * 1.1 / segments as f32;
+                for segment in 0..segments {
+                    let x0 = left + segment as f32 * step;
+                    let x1 = x0 + step;
+                    let crest = |x: f32| {
+                        w.y + (x * 0.035 + now * 3.8).sin() * 7.
+                            + (x * 0.014 - now * 2.2).sin() * 4.
+                    };
+                    let y0 = crest(x0);
+                    let y1 = crest(x1);
+                    let depth = 26. + (now * 2.3 + segment as f32 * 0.7).sin().abs() * 8.;
+                    draw_triangle(
+                        vec2(x0, y0),
+                        vec2(x1, y1),
+                        vec2(x0, y0 + depth),
+                        color(0x21a5a3, 0.9),
+                    );
+                    draw_triangle(
+                        vec2(x1, y1),
+                        vec2(x1, y1 + depth),
+                        vec2(x0, y0 + depth),
+                        color(0x16858f, 0.94),
+                    );
+                    if segment % 2 == 0 {
+                        let phase = now * 5. + segment as f32 * 0.85;
+                        draw_ellipse(
+                            (x0 + x1) * 0.5,
+                            (y0 + y1) * 0.5 - 2.,
+                            step * (0.32 + phase.sin().abs() * 0.18),
+                            3.2 + phase.cos().abs() * 2.2,
+                            0.,
+                            color(0xe6fff1, 0.72),
+                        );
+                    }
+                }
+                for bead in 0..8 {
+                    let x = left + (bead as f32 + 0.5) * (w.width * 1.1 / 8.);
+                    let y = w.y
+                        + (x * 0.035 + now * 3.8).sin() * 7.
+                        + (x * 0.014 - now * 2.2).sin() * 4.;
+                    draw_circle(x, y + 2., 5.5, color(0x83eadb, 0.65));
+                    draw_circle(x - 1., y, 3.2, color(0xf5fff0, 0.9));
+                }
             }
         }
         for g in &game.gulls {
-            let bob = (g.wob * 5.).sin() * 4.;
-            draw_circle(g.x, g.y + bob, 7., color(0xfff4d7, 1.));
-            draw_line(
-                g.x - 12.,
-                g.y + bob - 3.,
-                g.x,
-                g.y + bob - 9.,
-                2.,
-                color(0x695954, 1.),
+            let now = get_time() as f32;
+            let bob = (g.wob * 5.).sin() * 2.5;
+            let flap = (now * 9. + g.wob).sin() * 5.;
+            let dir = if g.dir >= 0. { 1. } else { -1. };
+            let feather = color(0x554f55, 0.95);
+            draw_ellipse(g.x, g.y + bob, 10., 5.7, 0.08 * dir, color(0xfff7e5, 1.));
+            draw_ellipse(
+                g.x + dir * 5.,
+                g.y + bob - 5.,
+                5.5,
+                5.2,
+                0.,
+                color(0xfff7e5, 1.),
+            );
+            // Broad, animated wings and split tail make the silhouette read as a gull at game scale.
+            draw_triangle(
+                vec2(g.x - 2. * dir, g.y + bob - 1.),
+                vec2(g.x - 19. * dir, g.y + bob - 14. - flap),
+                vec2(g.x - 10. * dir, g.y + bob + 3.),
+                color(0xe3e0d5, 1.),
+            );
+            draw_triangle(
+                vec2(g.x - 2. * dir, g.y + bob - 1.),
+                vec2(g.x + 8. * dir, g.y + bob - 15. + flap),
+                vec2(g.x + 9. * dir, g.y + bob + 3.),
+                color(0xf2eee2, 1.),
             );
             draw_line(
-                g.x,
-                g.y + bob - 9.,
-                g.x + 11.,
-                g.y + bob - 2.,
+                g.x - 16. * dir,
+                g.y + bob - 10. - flap,
+                g.x - 9. * dir,
+                g.y + bob - 6.,
                 2.,
-                color(0x695954, 1.),
+                feather,
+            );
+            draw_line(
+                g.x + 7. * dir,
+                g.y + bob - 11. + flap,
+                g.x + 11. * dir,
+                g.y + bob - 5.,
+                2.,
+                feather,
+            );
+            draw_triangle(
+                vec2(g.x + 10. * dir, g.y + bob - 6.),
+                vec2(g.x + 18. * dir, g.y + bob - 4.),
+                vec2(g.x + 11. * dir, g.y + bob - 2.),
+                color(0xf2a64e, 1.),
+            );
+            draw_circle(g.x + 6.5 * dir, g.y + bob - 6.5, 1.1, color(0x263d47, 1.));
+            draw_line(
+                g.x - 8. * dir,
+                g.y + bob + 4.,
+                g.x - 14. * dir,
+                g.y + bob + 8.,
+                2.,
+                color(0xfff7e5, 1.),
+            );
+            draw_line(
+                g.x - 14. * dir,
+                g.y + bob + 8.,
+                g.x - 19. * dir,
+                g.y + bob + 7.,
+                1.5,
+                color(0xf2a64e, 1.),
             );
         }
         for splash in &game.splashes {
@@ -1537,9 +1615,40 @@ async fn main() {
                 draw_line(t.x, t.y, next.0, next.1, 1.3, color(0x9ff4e4, 0.24));
             }
             let bob = (t.wiggle * 2.).sin() * 2.;
+            let paddle = (t.wiggle * 4.).sin() * 0.5;
             draw_ellipse(t.x, t.y + bob + 8., 13., 4., 0., color(0x334d4a, 0.16));
-            draw_ellipse(t.x - 6., t.y + bob + 4., 5., 3., -0.35, color(0x79b98c, 1.));
-            draw_ellipse(t.x + 6., t.y + bob + 4., 5., 3., 0.35, color(0x79b98c, 1.));
+            draw_ellipse(
+                t.x - 9.,
+                t.y + bob + 5.,
+                6.,
+                3.5,
+                -0.65 - paddle,
+                color(0x66a982, 1.),
+            );
+            draw_ellipse(
+                t.x + 7.,
+                t.y + bob + 5.,
+                6.,
+                3.5,
+                0.65 + paddle,
+                color(0x66a982, 1.),
+            );
+            draw_ellipse(
+                t.x - 9.,
+                t.y + bob - 4.,
+                5.5,
+                3.2,
+                0.65 + paddle,
+                color(0x79b98c, 1.),
+            );
+            draw_ellipse(
+                t.x + 7.,
+                t.y + bob - 4.,
+                5.5,
+                3.2,
+                -0.65 - paddle,
+                color(0x79b98c, 1.),
+            );
             draw_ellipse(t.x, t.y + bob, 13., 9., 0., color(0x286a5b, 1.));
             draw_ellipse(t.x, t.y + bob - 1., 9., 6., 0., color(0x81c797, 1.));
             draw_line(
@@ -2106,9 +2215,6 @@ async fn main() {
         game.update(dt);
         next_frame().await;
     }
-}
-fn warn_alpha(w: &Wave) -> f32 {
-    (0.55 + (w.y / 1000.).sin().abs() * 0.3).min(0.85)
 }
 fn format_time(t: f32) -> String {
     let s = t.max(0.) as u32;
