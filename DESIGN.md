@@ -48,7 +48,7 @@ Starting shared pool: 18 Glass / 16 Wood / 12 Starlight Sand. Gathering gives 2 
 
 ## Tutorial and controls
 
-The optional quick tutorial pauses the match clock for three actions: choose any keeper, gather one glowing gift, and place a Channel path. The player can skip it from the opening card or any tutorial step; the match begins at 0:00. The selected-plan strip explains each cost and job. Debug bar: speed, +60 seconds, spawn wave, spawn gull, ping, pause. Keyboard: Space pause, W wave, G gull, P ping, Q keeper ability, 1–3 plan selection. Touch and mouse share the same controls.
+The opening card offers an automatic shore demo or immediate play. The 22-second demo performs gathering, channel and shell-wall placement, and surf defense while explaining Gifts, Driftwood Channels, Shell-Walls, Waves, Tide, and safe rescues. The glossary card then starts a fresh match at 0:00. The match does not require tutorial actions. Debug bar: speed, +60 seconds, spawn wave, spawn gull, ping, pause. Keyboard: Space pause, W wave, G gull, P ping, Q keeper ability, 1–3 plan selection. Touch and mouse share the same controls.
 
 ## Build and deploy
 

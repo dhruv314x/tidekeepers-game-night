@@ -150,6 +150,9 @@ struct Game {
     toast_time: f32,
     tutorial: bool,
     step: usize,
+    demo: bool,
+    demo_finished: bool,
+    demo_clock: f32,
     speed: f32,
     paused: bool,
     debug_open: bool,
@@ -194,6 +197,9 @@ impl Game {
             toast_time: 0.,
             tutorial: true,
             step: 0,
+            demo: false,
+            demo_finished: false,
+            demo_clock: 0.,
             speed: 1.,
             paused: false,
             debug_open: false,
@@ -451,11 +457,34 @@ impl Game {
         }
     }
     fn click(&mut self, x: f32, y: f32, player: usize) {
+        if self.demo_finished {
+            if hit(x, y, 370., 379., 260., 52.) {
+                *self = Game::new(self.seed.wrapping_add(7919));
+                self.tutorial = false;
+                self.running = true;
+            } else if hit(x, y, 400., 438., 200., 40.) {
+                *self = Game::new(self.seed);
+            }
+            return;
+        }
+        if self.demo && hit(x, y, 820., 535., 160., 29.) {
+            self.demo = false;
+            self.demo_finished = true;
+            self.paused = true;
+            return;
+        }
+        if self.demo {
+            return;
+        }
         if self.tutorial && !self.running {
             if hit(x, y, 390., 350., 220., 55.) {
                 self.running = true;
+                self.tutorial = false;
+                self.demo = true;
+                self.demo_clock = 0.;
                 self.step = 0;
-                self.toast("Choose any keeper at the bottom.")
+                self.speed = 2.5;
+                self.toast("Auto-demo starting: watch the shore build itself.")
             } else if hit(x, y, 406., 417., 188., 38.) {
                 self.running = true;
                 self.tutorial = false
@@ -774,6 +803,61 @@ impl Game {
             p.age += dt
         }
         self.pings.retain(|p| p.age < 2.2);
+        if self.demo {
+            self.demo_clock += dt;
+            if self.step == 0 && self.demo_clock >= 0.8 {
+                self.guardian = 0;
+                self.step = 1;
+            } else if self.step == 1 && self.demo_clock >= 2.5 {
+                if let Some(i) = self.patches.iter().position(|patch| patch.qty > 0) {
+                    let take = self.patches[i].qty.min(2);
+                    self.patches[i].qty -= take;
+                    self.inv[self.patches[i].kind] += take;
+                }
+                self.step = 2;
+            } else if self.step == 2 && self.demo_clock >= 5.2 {
+                let plan = Plan::Channel;
+                let cost = plan.cost();
+                for (pool, amount) in self.inv.iter_mut().zip(cost) {
+                    *pool = pool.saturating_sub(amount);
+                }
+                self.builds.push(Build {
+                    x: 504.,
+                    y: 360.,
+                    plan,
+                    hp: plan.hp(),
+                    max: plan.hp(),
+                    level: 1,
+                    build: 0.,
+                });
+                self.nav_version = self.nav_version.wrapping_add(1);
+                self.step = 3;
+            } else if self.step == 3 && self.demo_clock >= 8.3 {
+                let plan = Plan::Wall;
+                let cost = plan.cost();
+                for (pool, amount) in self.inv.iter_mut().zip(cost) {
+                    *pool = pool.saturating_sub(amount);
+                }
+                self.builds.push(Build {
+                    x: 504.,
+                    y: 456.,
+                    plan,
+                    hp: plan.hp(),
+                    max: plan.hp(),
+                    level: 1,
+                    build: 0.,
+                });
+                self.nav_version = self.nav_version.wrapping_add(1);
+                self.step = 4;
+            } else if self.step == 4 && self.demo_clock >= 11.5 {
+                self.spawn_wave();
+                if let Some(wave) = self.waves.last_mut() {
+                    wave.x = 500.;
+                    wave.warn = 2.5;
+                }
+                self.step = 5;
+            }
+        }
         if self.over || !self.running || self.paused || self.tutorial {
             return;
         }
@@ -1061,6 +1145,12 @@ impl Game {
             self.over = true;
             self.running = false;
             self.won = self.rescued >= GOAL
+        }
+        if self.demo && self.demo_clock >= 22. {
+            self.demo = false;
+            self.demo_finished = true;
+            self.paused = true;
+            self.speed = 1.;
         }
     }
 }
@@ -2027,26 +2117,26 @@ async fn main() {
             if !game.running {
                 ui_text(
                     &font,
-                    "GET THEM SAFELY TO THE SEA",
+                    "GUIDE HATCHLINGS BEFORE HIGH TIDE",
                     324.,
                     194.,
-                    22.,
+                    20.,
                     color(0x185562, 1.),
                 );
                 ui_text(
                     &font,
-                    "Build one safe path from the dune to the water.",
+                    "Watch a short demo: the shore plays itself.",
                     326.,
                     232.,
-                    17.,
+                    16.,
                     color(0x31575b, 1.),
                 );
                 ui_text(
                     &font,
-                    "Gather gifts to build more shore plans.",
+                    "We explain the game words as they appear.",
                     314.,
                     261.,
-                    16.,
+                    15.,
                     color(0x31575b, 1.),
                 );
                 soft_panel(
@@ -2072,7 +2162,7 @@ async fn main() {
                 for sparkle in [(397., 300.), (604., 327.)] {
                     draw_circle(sparkle.0, sparkle.1, 2., color(0x66cfc0, 0.9));
                 }
-                pill(&font, 385., 350., 230., 55., "TRY THE QUICK TUTORIAL", true);
+                pill(&font, 385., 350., 230., 55., "WATCH AUTO DEMO", true);
                 pill(&font, 406., 417., 188., 38., "SKIP · PLAY NOW", false);
             } else {
                 ui_text(
@@ -2128,6 +2218,114 @@ async fn main() {
                 3 => draw_rectangle_lines(636., 582., 75., 58., 3., color(0xffd271, pulse)),
                 _ => draw_rectangle_lines(710., 582., 75., 58., 3., color(0xffd271, pulse)),
             }
+        }
+        if game.demo {
+            let (term, explanation) = if game.demo_clock < 2.5 {
+                (
+                    "GIFT",
+                    "Glowing gifts hold shared supplies: glass, wood and star sand.",
+                )
+            } else if game.demo_clock < 5.2 {
+                (
+                    "DRIFTWOOD CHANNEL",
+                    "A path that guides hatchlings and helps them hurry.",
+                )
+            } else if game.demo_clock < 8.3 {
+                (
+                    "SHELL WALL",
+                    "A shore barrier that softens and redirects incoming surf.",
+                )
+            } else if game.demo_clock < 11.5 {
+                (
+                    "RISING TIDE",
+                    "The waterline moves inland as the 8-minute sunset runs out.",
+                )
+            } else if game.demo_clock < 18. {
+                (
+                    "WAVE WARNING",
+                    "The glowing lane shows where the next wave will hit.",
+                )
+            } else {
+                (
+                    "SAFE RESCUE",
+                    "When hatchlings reach the ocean, they are safe.",
+                )
+            };
+            soft_panel(
+                235.,
+                458.,
+                530.,
+                70.,
+                12.,
+                color(0x123f49, 0.96),
+                color(0xffdc9d, 0.62),
+            );
+            ui_text(&font, term, 256., 484., 15., color(0xffd889, 1.));
+            ui_text(&font, explanation, 256., 510., 14., color(0xffefcf, 1.));
+            pill(&font, 820., 535., 160., 29., "SKIP DEMO", false);
+        }
+        if game.demo_finished {
+            draw_rectangle(0., 0., W, H, color(0x183746, 0.56));
+            soft_panel(
+                276.,
+                128.,
+                448.,
+                408.,
+                18.,
+                color(0xfff0d3, 0.99),
+                color(0xc98157, 0.88),
+            );
+            rounded_rect(294., 144., 5., 374., 2., color(0xd67a58, 0.85));
+            ui_text(
+                &font,
+                "YOU'VE GOT THE SHORE",
+                326.,
+                174.,
+                22.,
+                color(0x185562, 1.),
+            );
+            ui_text(
+                &font,
+                "A few words you just saw:",
+                326.,
+                202.,
+                15.,
+                color(0x537173, 1.),
+            );
+            ui_text(
+                &font,
+                "TIDE  ·  Water moves inland over 8 minutes.",
+                326.,
+                239.,
+                15.,
+                color(0x31575b, 1.),
+            );
+            ui_text(
+                &font,
+                "GIFTS  ·  Supplies shared by the whole team.",
+                326.,
+                275.,
+                15.,
+                color(0x31575b, 1.),
+            );
+            ui_text(
+                &font,
+                "CHANNEL  ·  A fast lane for little turtles.",
+                326.,
+                311.,
+                15.,
+                color(0x31575b, 1.),
+            );
+            ui_text(
+                &font,
+                "SHELL WALL  ·  Turns and softens a wave.",
+                326.,
+                347.,
+                15.,
+                color(0x31575b, 1.),
+            );
+            pill(&font, 370., 379., 260., 52., "PLAY MY FIRST MATCH", true);
+            pill(&font, 400., 438., 200., 40., "WATCH AGAIN", false);
         }
         if game.over {
             draw_rectangle(0., 0., W, H, color(0x0b3139, 0.76));
