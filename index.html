@@ -21,17 +21,24 @@
     #loader-track{height:5px;border-radius:8px;background:rgba(25,82,86,.15);overflow:hidden;margin-top:17px}#loader-track:after{content:"";display:block;height:100%;width:38%;border-radius:8px;background:#e5765c;animation:loader-progress 1.15s ease-in-out infinite}
     @keyframes loader-surf{to{transform:translateX(24px)}}@keyframes loader-trek{to{translate:38px 0}}@keyframes loader-progress{from{transform:translateX(-110%)}to{transform:translateX(280%)}}
     @media(prefers-reduced-motion:reduce){#loader-shore:before,#loader-turtle,#loader-track:after{animation-duration:5s}}
+    #portrait-gate{display:none;position:fixed;inset:0;z-index:4;place-items:center;padding:24px;box-sizing:border-box;background:rgba(13,48,55,.76);backdrop-filter:blur(8px);text-align:center}
+    #portrait-card{width:min(88vw,390px);padding:26px 22px 22px;border:1px solid rgba(255,245,210,.6);border-radius:22px;background:#fff0d3;color:#20535a;box-shadow:0 18px 60px rgba(16,53,58,.3)}
+    #portrait-card h1{font-size:1.45rem;line-height:1.15;margin:0 0 10px;letter-spacing:.025em}#portrait-card p{line-height:1.5;margin:0 0 16px}
+    #portrait-card button{display:block;width:100%;min-height:48px;border:0;border-radius:12px;font:700 15px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+    #landscape-button{background:#c8614d;color:#fff6e7}#portrait-button{margin-top:8px;background:#1c535b;color:#fff6e7}
     #rotate-hint{display:none;position:fixed;inset:auto 20px max(16px,env(safe-area-inset-bottom));width:calc(100% - 40px);box-sizing:border-box;text-align:center;color:#fff4d6;text-shadow:0 1px 4px #143e48;font:600 15px system-ui,sans-serif;background:rgba(15,57,66,.88);padding:15px 18px;border:1px solid rgba(255,238,196,.38);border-radius:999px;box-shadow:0 8px 28px rgba(15,45,53,.24);backdrop-filter:blur(12px);cursor:pointer;touch-action:manipulation}
     @media (orientation:portrait){#rotate-hint{display:block}}
+    @media (orientation:portrait){#portrait-gate{display:grid}#rotate-hint{display:none}}
   </style>
 </head>
 <body>
   <div id="loading" role="status" aria-live="polite"><div id="loading-card"><strong>TIDEKEEPERS</strong><p>Preparing the shore for the hatchlings…</p><div id="loader-shore" aria-hidden="true"><span id="loader-turtle">🐢</span></div><p>Warming the sunset · gathering the keepers</p><div id="loader-track" aria-hidden="true"></div></div></div>
   <canvas id="glcanvas" tabindex="1"></canvas>
+  <div id="portrait-gate" role="dialog" aria-modal="true" aria-labelledby="portrait-title"><section id="portrait-card"><h1 id="portrait-title">THE SHORE PLAYS BETTER SIDEWAYS</h1><p>Landscape gives the beach and build buttons room to breathe. You can rotate now or keep playing here.</p><button id="landscape-button" type="button">TRY LANDSCAPE</button><button id="portrait-button" type="button">CONTINUE IN PORTRAIT</button></section></div>
   <button id="rotate-hint" type="button" aria-label="Enter fullscreen landscape mode">⤢ &nbsp; Full shore view · tap to rotate</button>
   <script src="mq_js_bundle.js"></script>
   <script>
-    load("tidekeepers.wasm?build=shore-v11");
+    load("tidekeepers.wasm?build=shore-v12");
     const loadingScreen=document.getElementById("loading"),gameCanvas=document.getElementById("glcanvas");
     const revealGame=()=>{if(gameCanvas.width>300&&gameCanvas.height>200){loadingScreen.classList.add("ready");return}setTimeout(revealGame,80)};
     setTimeout(revealGame,350);
@@ -39,6 +46,16 @@
   </script>
   <script>
     const rotateButton=document.getElementById("rotate-hint");
+    const portraitGate=document.getElementById("portrait-gate");
+    document.getElementById("portrait-button").addEventListener("click",()=>portraitGate.style.display="none");
+    document.getElementById("landscape-button").addEventListener("click",async()=>{
+      try{
+        if(!document.fullscreenElement)await document.documentElement.requestFullscreen();
+        if(screen.orientation?.lock)await screen.orientation.lock("landscape");
+      }catch{
+        document.querySelector("#portrait-card p").textContent="Turn your phone sideways for wider controls, or continue here in portrait.";
+      }
+    });
     rotateButton.addEventListener("click",async()=>{
       try{
         if(!document.fullscreenElement)await document.documentElement.requestFullscreen();

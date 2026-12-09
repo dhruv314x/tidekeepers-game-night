@@ -592,63 +592,63 @@ impl Game {
         if (82. ..121.).contains(&y) {
             return;
         }
-        if y > 580. && x < 156. {
+        if y > 565. && x < 156. {
             self.players = (self.players % 4) + 1;
             self.toast(&format!("{} keepers on the shared shore", self.players));
             return;
         }
-        if y > 580. {
-            if hit(x, y, 160., 585., 130., 54.) {
+        if y > 565. {
+            if hit(x, y, 160., 568., 130., 74.) {
                 self.guardian = 0;
                 self.lesson(0);
                 return;
             }
-            if hit(x, y, 294., 585., 130., 54.) {
+            if hit(x, y, 294., 568., 130., 74.) {
                 self.guardian = 1;
                 self.lesson(0);
                 return;
             }
-            if hit(x, y, 428., 585., 130., 54.) {
+            if hit(x, y, 428., 568., 130., 74.) {
                 self.guardian = 2;
                 self.lesson(0);
                 return;
             }
-            if hit(x, y, 565., 585., 69., 54.) {
+            if hit(x, y, 565., 568., 74., 74.) {
                 self.selected = Some(Plan::Fortress);
                 self.lantern_mode = false;
                 self.ping_mode = false;
                 self.ability_mode = false;
                 return;
             }
-            if hit(x, y, 639., 585., 69., 54.) {
+            if hit(x, y, 639., 568., 74., 74.) {
                 self.selected = Some(Plan::Wall);
                 self.lantern_mode = false;
                 self.ping_mode = false;
                 self.ability_mode = false;
                 return;
             }
-            if hit(x, y, 713., 585., 69., 54.) {
+            if hit(x, y, 713., 568., 74., 74.) {
                 self.selected = Some(Plan::Channel);
                 self.lantern_mode = false;
                 self.ping_mode = false;
                 self.ability_mode = false;
                 return;
             }
-            if hit(x, y, 787., 585., 69., 54.) {
+            if hit(x, y, 787., 568., 74., 74.) {
                 self.selected = Some(Plan::Canopy);
                 self.lantern_mode = false;
                 self.ping_mode = false;
                 self.ability_mode = false;
                 return;
             }
-            if hit(x, y, 861., 585., 69., 54.) {
+            if hit(x, y, 861., 568., 74., 74.) {
                 self.selected = Some(Plan::Beacon);
                 self.lantern_mode = false;
                 self.ping_mode = false;
                 self.ability_mode = false;
                 return;
             }
-            if hit(x, y, 935., 585., 55., 54.) {
+            if hit(x, y, 935., 568., 55., 74.) {
                 self.lantern_mode = true;
                 self.selected = None;
                 self.ping_mode = false;
@@ -1982,75 +1982,75 @@ async fn main() {
         );
         soft_panel(
             8.,
-            575.,
+            565.,
             984.,
-            68.,
+            80.,
             13.,
             color(0x123f49, 0.98),
             color(0xe8d5a9, 0.24),
         );
-        draw_line(557., 589., 557., 630., 1., color(0xd6e4cf, 0.24));
+        draw_line(557., 575., 557., 637., 1., color(0xd6e4cf, 0.24));
         pill(
             &font,
             10.,
-            585.,
+            568.,
             142.,
-            52.,
+            74.,
             &format!("KEEPERS {} / 4", game.players),
             false,
         );
-        pill(&font, 160., 585., 128., 52., "CORALIE", game.guardian == 0);
-        pill(&font, 294., 585., 128., 52., "FINN", game.guardian == 1);
-        pill(&font, 428., 585., 128., 52., "MIRA", game.guardian == 2);
+        pill(&font, 160., 568., 128., 74., "CORALIE", game.guardian == 0);
+        pill(&font, 294., 568., 128., 74., "FINN", game.guardian == 1);
+        pill(&font, 428., 568., 128., 74., "MIRA", game.guardian == 2);
         ui_text(&font, "TIDE MASON", 172., 632., 9., color(0xe4d7bd, 0.86));
         ui_text(&font, "DRIFT-WRIGHT", 306., 632., 9., color(0xe4d7bd, 0.86));
         ui_text(&font, "DUNE WEAVER", 440., 632., 9., color(0xe4d7bd, 0.86));
         pill(
             &font,
             565.,
-            585.,
-            69.,
-            52.,
+            568.,
+            74.,
+            74.,
             "FORT",
             game.selected == Some(Plan::Fortress),
         );
         pill(
             &font,
             639.,
-            585.,
-            69.,
-            52.,
+            568.,
+            74.,
+            74.,
             "SHELL",
             game.selected == Some(Plan::Wall),
         );
         pill(
             &font,
             713.,
-            585.,
-            69.,
-            52.,
+            568.,
+            74.,
+            74.,
             "PATH",
             game.selected == Some(Plan::Channel),
         );
         pill(
             &font,
             787.,
-            585.,
-            69.,
-            52.,
+            568.,
+            74.,
+            74.,
             "COVER",
             game.selected == Some(Plan::Canopy),
         );
         pill(
             &font,
             861.,
-            585.,
-            69.,
-            52.,
+            568.,
+            74.,
+            74.,
             "BEACON",
             game.selected == Some(Plan::Beacon),
         );
-        pill(&font, 935., 585., 55., 52., "GLOW", game.lantern_mode);
+        pill(&font, 935., 568., 55., 74., "GLOW", game.lantern_mode);
         let instruction = if game.ability_mode {
             "Choose a tile for your guardian ability.".to_string()
         } else if game.lantern_mode {
@@ -2227,15 +2227,15 @@ async fn main() {
         if game.tutorial && game.running && game.step < 3 {
             let pulse = 0.48 + (get_time() as f32 * 4.).sin().abs() * 0.42;
             match game.step {
-                0 => draw_rectangle_lines(157., 582., 401., 58., 3., color(0xffd271, pulse)),
+                0 => draw_rectangle_lines(157., 566., 401., 76., 3., color(0xffd271, pulse)),
                 1 => {
                     if let Some(patch) = game.patches.iter().find(|patch| patch.qty > 0) {
                         draw_circle_lines(patch.x, patch.y, 22., 3., color(0xffd271, pulse));
                     }
                 }
-                2 => draw_rectangle_lines(710., 582., 75., 58., 3., color(0xffd271, pulse)),
-                3 => draw_rectangle_lines(636., 582., 75., 58., 3., color(0xffd271, pulse)),
-                _ => draw_rectangle_lines(710., 582., 75., 58., 3., color(0xffd271, pulse)),
+                2 => draw_rectangle_lines(710., 566., 78., 76., 3., color(0xffd271, pulse)),
+                3 => draw_rectangle_lines(636., 566., 78., 76., 3., color(0xffd271, pulse)),
+                _ => draw_rectangle_lines(710., 566., 78., 76., 3., color(0xffd271, pulse)),
             }
         }
         if game.demo {
