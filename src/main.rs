@@ -90,6 +90,7 @@ struct Wave {
     width: f32,
     warn: f32,
     deflected: bool,
+    stalled: u32,
     hit: HashSet<usize>,
 }
 struct RescueSplash {
@@ -124,12 +125,12 @@ struct Game {
     seed: u32,
     inv: [u32; 3],
     players: usize,
-    guardian: usize,
-    selected: Option<Plan>,
-    lantern_mode: bool,
-    ping_mode: bool,
-    ability_mode: bool,
-    ability_cooldown: f32,
+    guardians: [usize; 4],
+    selected: [Option<Plan>; 4],
+    lantern_modes: [bool; 4],
+    ping_modes: [bool; 4],
+    ability_modes: [bool; 4],
+    ability_cooldowns: [f32; 4],
     builds: Vec<Build>,
     lanterns: Vec<(f32, f32, f32)>,
     turtles: Vec<Turtle>,
@@ -171,12 +172,12 @@ impl Game {
             seed,
             inv: [10, 10, 6],
             players: 1,
-            guardian: 0,
-            selected: None,
-            lantern_mode: false,
-            ping_mode: false,
-            ability_mode: false,
-            ability_cooldown: 0.,
+            guardians: [0; 4],
+            selected: [None; 4],
+            lantern_modes: [false; 4],
+            ping_modes: [false; 4],
+            ability_modes: [false; 4],
+            ability_cooldowns: [0.; 4],
             builds: vec![],
             lanterns: vec![],
             turtles: vec![],
@@ -307,6 +308,7 @@ impl Game {
             width,
             warn: warning,
             deflected: false,
+            stalled: 0,
             hit: HashSet::new(),
         });
         self.toast("Surf building — follow the glowing lane!")
@@ -399,25 +401,33 @@ impl Game {
         }
         vec![]
     }
-    fn activate_keeper_ability(&mut self, x: f32, y: f32) {
-        if self.ability_cooldown > 0. {
+    fn player_slot(&self, player: usize) -> usize {
+        player.min(self.players.saturating_sub(1)).min(3)
+    }
+    fn guardian_for(&self, player: usize) -> usize {
+        self.guardians[self.player_slot(player)]
+    }
+    fn activate_keeper_ability(&mut self, x: f32, y: f32, player: usize) {
+        let slot = self.player_slot(player);
+        if self.ability_cooldowns[slot] > 0. {
             self.toast("Keeper ability is recharging.");
             return;
         }
-        let (radius, duration) = match self.guardian {
+        let guardian = self.guardian_for(player);
+        let (radius, duration) = match guardian {
             0 => (150., 14.),
             1 => (135., 18.),
             _ => (170., 12.),
         };
         self.lesson(8);
-        if self.guardian == 0 {
+        if guardian == 0 {
             for b in &mut self.builds {
                 if (b.x - x).hypot(b.y - y) < radius {
                     b.hp = (b.hp + 22.).min(b.max);
                 }
             }
             self.toast("Coralie's tide brace reinforced nearby plans!");
-        } else if self.guardian == 1 {
+        } else if guardian == 1 {
             self.signal_bonus = 42.;
             for w in &mut self.waves {
                 if w.warn > 0. {
@@ -438,9 +448,9 @@ impl Game {
             y,
             radius,
             left: duration,
-            keeper: self.guardian,
+            keeper: guardian,
         });
-        self.ability_cooldown = 36.;
+        self.ability_cooldowns[slot] = 36.;
     }
     fn lesson(&mut self, a: u32) {
         if !self.tutorial {
@@ -457,6 +467,7 @@ impl Game {
         }
     }
     fn click(&mut self, x: f32, y: f32, player: usize) {
+        let slot = self.player_slot(player);
         if self.demo_finished {
             if hit(x, y, 370., 379., 260., 52.) {
                 *self = Game::new(self.seed.wrapping_add(7919));
@@ -519,21 +530,21 @@ impl Game {
         }
         if (82. ..121.).contains(&y) && !self.debug_open {
             if hit(x, y, 650., 82., 82., 39.) {
-                self.ping_mode = true;
-                self.ability_mode = false;
-                self.selected = None;
-                self.lantern_mode = false;
+                self.ping_modes[slot] = true;
+                self.ability_modes[slot] = false;
+                self.selected[slot] = None;
+                self.lantern_modes[slot] = false;
             } else if hit(x, y, 738., 82., 120., 39.) {
-                if self.ability_cooldown <= 0. {
-                    self.ability_mode = true;
-                    self.selected = None;
-                    self.lantern_mode = false;
-                    self.ping_mode = false;
+                if self.ability_cooldowns[slot] <= 0. {
+                    self.ability_modes[slot] = true;
+                    self.selected[slot] = None;
+                    self.lantern_modes[slot] = false;
+                    self.ping_modes[slot] = false;
                     self.toast("Tap a shore tile to focus your keeper ability.");
                 } else {
                     self.toast(&format!(
                         "Ability recharges in {}s.",
-                        self.ability_cooldown.ceil() as u32
+                        self.ability_cooldowns[slot].ceil() as u32
                     ));
                 }
             }
@@ -567,23 +578,23 @@ impl Game {
                 return;
             }
             if hit(x, y, 460., 82., 82., 39.) {
-                self.ping_mode = true;
-                self.ability_mode = false;
-                self.selected = None;
-                self.lantern_mode = false;
+                self.ping_modes[slot] = true;
+                self.ability_modes[slot] = false;
+                self.selected[slot] = None;
+                self.lantern_modes[slot] = false;
                 return;
             }
             if hit(x, y, 550., 82., 134., 39.) {
-                if self.ability_cooldown <= 0. {
-                    self.ability_mode = true;
-                    self.selected = None;
-                    self.lantern_mode = false;
-                    self.ping_mode = false;
+                if self.ability_cooldowns[slot] <= 0. {
+                    self.ability_modes[slot] = true;
+                    self.selected[slot] = None;
+                    self.lantern_modes[slot] = false;
+                    self.ping_modes[slot] = false;
                     self.toast("Tap a shore tile to focus your keeper ability.");
                 } else {
                     self.toast(&format!(
                         "Ability recharges in {}s.",
-                        self.ability_cooldown.ceil() as u32
+                        self.ability_cooldowns[slot].ceil() as u32
                     ));
                 }
                 return;
@@ -599,91 +610,107 @@ impl Game {
         }
         if y > 565. {
             if hit(x, y, 160., 568., 130., 74.) {
-                self.guardian = 0;
+                let slot = self.player_slot(player);
+                self.guardians[slot] = 0;
+                self.toast(&format!(
+                    "Keeper {} chose Coralie: repair and brace.",
+                    slot + 1
+                ));
                 self.lesson(0);
                 return;
             }
             if hit(x, y, 294., 568., 130., 74.) {
-                self.guardian = 1;
+                let slot = self.player_slot(player);
+                self.guardians[slot] = 1;
+                self.toast(&format!("Keeper {} chose Finn: surf forecast.", slot + 1));
                 self.lesson(0);
                 return;
             }
             if hit(x, y, 428., 568., 130., 74.) {
-                self.guardian = 2;
+                let slot = self.player_slot(player);
+                self.guardians[slot] = 2;
+                self.toast(&format!(
+                    "Keeper {} chose Mira: gather and guide.",
+                    slot + 1
+                ));
                 self.lesson(0);
                 return;
             }
             if hit(x, y, 565., 568., 74., 74.) {
-                self.selected = Some(Plan::Fortress);
-                self.lantern_mode = false;
-                self.ping_mode = false;
-                self.ability_mode = false;
+                self.selected[slot] = Some(Plan::Fortress);
+                self.lantern_modes[slot] = false;
+                self.ping_modes[slot] = false;
+                self.ability_modes[slot] = false;
                 return;
             }
             if hit(x, y, 639., 568., 74., 74.) {
-                self.selected = Some(Plan::Wall);
-                self.lantern_mode = false;
-                self.ping_mode = false;
-                self.ability_mode = false;
+                self.selected[slot] = Some(Plan::Wall);
+                self.lantern_modes[slot] = false;
+                self.ping_modes[slot] = false;
+                self.ability_modes[slot] = false;
                 return;
             }
             if hit(x, y, 713., 568., 74., 74.) {
-                self.selected = Some(Plan::Channel);
-                self.lantern_mode = false;
-                self.ping_mode = false;
-                self.ability_mode = false;
+                self.selected[slot] = Some(Plan::Channel);
+                self.lantern_modes[slot] = false;
+                self.ping_modes[slot] = false;
+                self.ability_modes[slot] = false;
                 return;
             }
             if hit(x, y, 787., 568., 74., 74.) {
-                self.selected = Some(Plan::Canopy);
-                self.lantern_mode = false;
-                self.ping_mode = false;
-                self.ability_mode = false;
+                self.selected[slot] = Some(Plan::Canopy);
+                self.lantern_modes[slot] = false;
+                self.ping_modes[slot] = false;
+                self.ability_modes[slot] = false;
                 return;
             }
             if hit(x, y, 861., 568., 74., 74.) {
-                self.selected = Some(Plan::Beacon);
-                self.lantern_mode = false;
-                self.ping_mode = false;
-                self.ability_mode = false;
+                self.selected[slot] = Some(Plan::Beacon);
+                self.lantern_modes[slot] = false;
+                self.ping_modes[slot] = false;
+                self.ability_modes[slot] = false;
                 return;
             }
             if hit(x, y, 935., 568., 55., 74.) {
-                self.lantern_mode = true;
-                self.selected = None;
-                self.ping_mode = false;
-                self.ability_mode = false;
+                self.lantern_modes[slot] = true;
+                self.selected[slot] = None;
+                self.ping_modes[slot] = false;
+                self.ability_modes[slot] = false;
                 return;
             }
         }
-        if self.ability_mode {
-            self.activate_keeper_ability(x, y);
-            self.ability_mode = false;
+        if self.ability_modes[slot] {
+            self.activate_keeper_ability(x, y, player);
+            self.ability_modes[slot] = false;
             return;
         }
-        if self.ping_mode {
+        if self.ping_modes[slot] {
             self.pings.push(Ping {
                 x,
                 y,
                 age: 0.,
-                player,
+                player: slot,
             });
-            self.ping_mode = false;
+            self.ping_modes[slot] = false;
             self.toast("Blueprint ping shared with the team.");
             self.lesson(5);
             return;
         }
-        if self.lantern_mode {
+        if self.lantern_modes[slot] {
             if self.inv[2] >= 4 {
                 self.inv[2] -= 4;
-                let r = if self.guardian == 2 { 106. } else { 82. };
+                let r = if self.guardian_for(player) == 2 {
+                    106.
+                } else {
+                    82.
+                };
                 self.lanterns.push((x, y, r));
                 self.lesson(4);
                 self.toast("Bubble lantern placed — a safe little glow.")
             } else {
                 self.toast("Gather 4 starlight sand first.")
             }
-            self.lantern_mode = false;
+            self.lantern_modes[slot] = false;
             return;
         }
         if let Some(i) = self
@@ -693,14 +720,14 @@ impl Game {
         {
             let take = self.patches[i]
                 .qty
-                .min(if self.guardian == 2 { 3 } else { 2 });
+                .min(if self.guardian_for(player) == 2 { 3 } else { 2 });
             self.patches[i].qty -= take;
             self.inv[self.patches[i].kind] += take;
             self.lesson(1);
             self.toast("Supplies added to the shared pool!");
             return;
         }
-        if let Some(plan) = self.selected {
+        if let Some(plan) = self.selected[slot] {
             if y < 215. || y > self.shore() - 12. {
                 self.toast("Build on the dry, highlighted beach.");
                 return;
@@ -719,9 +746,10 @@ impl Game {
             for i in 0..3 {
                 self.inv[i] -= cost[i]
             }
-            let bonus = if (self.guardian == 0 && matches!(plan, Plan::Fortress | Plan::Wall))
-                || (self.guardian == 1 && plan == Plan::Beacon)
-                || (self.guardian == 2 && plan == Plan::Canopy)
+            let guardian = self.guardian_for(player);
+            let bonus = if (guardian == 0 && matches!(plan, Plan::Fortress | Plan::Wall))
+                || (guardian == 1 && plan == Plan::Beacon)
+                || (guardian == 2 && plan == Plan::Canopy)
             {
                 2.
             } else {
@@ -757,7 +785,7 @@ impl Game {
                 self.toast("That placement blocks the only safe hatchling route.");
                 return;
             }
-            self.selected = None;
+            self.selected[slot] = None;
             self.toast("Blueprint set — it will form over a moment.");
             self.lesson(match plan {
                 Plan::Channel => 2,
@@ -806,7 +834,7 @@ impl Game {
         if self.demo {
             self.demo_clock += dt;
             if self.step == 0 && self.demo_clock >= 0.8 {
-                self.guardian = 0;
+                self.guardians[0] = 0;
                 self.step = 1;
             } else if self.step == 1 && self.demo_clock >= 2.5 {
                 let gift = self
@@ -887,7 +915,9 @@ impl Game {
         }
         self.splashes.retain(|splash| splash.age < 0.95);
         self.time = (self.time + d).min(480.);
-        self.ability_cooldown = (self.ability_cooldown - d).max(0.);
+        for cooldown in &mut self.ability_cooldowns {
+            *cooldown = (*cooldown - d).max(0.);
+        }
         self.signal_bonus = (self.signal_bonus - d).max(0.);
         self.streak_timer = (self.streak_timer - d).max(0.);
         if self.streak_timer == 0. {
@@ -1019,7 +1049,8 @@ impl Game {
                         .any(|(x, y, r)| (t.x - x).hypot(t.y - y) < *r);
                     if !safe {
                         t.stun = 1.2;
-                        t.y = (t.y - 18.).max(218.)
+                        t.y = (t.y - 18.).max(218.);
+                        w.stalled += 1;
                     }
                 }
             }
@@ -1028,16 +1059,41 @@ impl Game {
             }
         }
         let deflected = remove.iter().filter(|&&i| self.waves[i].deflected).count();
+        let worn_plans = remove
+            .iter()
+            .map(|&i| self.waves[i].hit.len())
+            .sum::<usize>();
+        let stalled_turtles = remove.iter().map(|&i| self.waves[i].stalled).sum::<u32>();
         for i in remove.into_iter().rev() {
             self.waves.remove(i);
         }
         if deflected > 0 {
             self.inv[2] += deflected as u32;
-            self.toast(if deflected == 1 {
-                "Shell turn! +1 Starlight Sand."
+            if stalled_turtles > 0 {
+                self.toast(&format!(
+                    "Surf turned; {} hatchling(s) delayed. +1 Starlight Sand.",
+                    stalled_turtles
+                ));
+            } else if deflected == 1 {
+                self.toast("Shell-Wall turned the surf! +1 Starlight Sand.");
             } else {
-                "Surf turned! +Starlight Sand for the team."
-            });
+                self.toast("Surf turned! +Starlight Sand for the team.");
+            }
+        } else if stalled_turtles > 0 && worn_plans > 0 {
+            self.toast(&format!(
+                "Surf delayed {} hatchling(s) and wore down {} plan(s). Repair and guide them on.",
+                stalled_turtles, worn_plans
+            ));
+        } else if stalled_turtles > 0 {
+            self.toast(&format!(
+                "Surf pushed back {} hatchling(s). Clear the route and guide them on.",
+                stalled_turtles
+            ));
+        } else if worn_plans > 0 {
+            self.toast(&format!(
+                "Surf wore down {} shore plan(s). Repair or reinforce before the next wave.",
+                worn_plans
+            ));
         }
         self.builds.retain(|b| b.hp > 0.);
         for g in &mut self.gulls {
@@ -1357,7 +1413,10 @@ async fn main() {
             for r in 0..8 {
                 let x = c as f32 * GRID;
                 let y = 250. + r as f32 * GRID;
-                if y + GRID < shore && (game.selected.is_some() || game.lantern_mode) {
+                if y + GRID < shore
+                    && (game.selected.iter().any(Option::is_some)
+                        || game.lantern_modes.iter().any(|mode| *mode))
+                {
                     draw_rectangle_lines(x, y, GRID, GRID, 0.8, color(0xfff0c0, 0.10));
                 }
             }
@@ -1402,7 +1461,7 @@ async fn main() {
                 *y,
                 *r,
                 color(
-                    if game.guardian == 2 {
+                    if game.guardian_for(0) == 2 {
                         0x9f8cff
                     } else {
                         0xffd06b
@@ -1578,7 +1637,7 @@ async fn main() {
                 );
             } else {
                 let now = get_time() as f32;
-                let segments = 22;
+                let segments = 44;
                 let left = w.x - w.width * 0.55;
                 let step = w.width * 1.1 / segments as f32;
                 for segment in 0..segments {
@@ -1939,9 +1998,13 @@ async fn main() {
             pill(&font, 296., 82., 74., 39., "WAVE", false);
             pill(&font, 375., 82., 80., 39., "GULL", false);
             pill(&font, 460., 82., 82., 39., "PING", false);
-            let ability_label = if game.ability_mode {
+            let ability_label = if game.ability_modes.iter().any(|mode| *mode) {
                 "TAP THE SHORE"
-            } else if game.ability_cooldown <= 0. {
+            } else if game
+                .ability_cooldowns
+                .iter()
+                .any(|cooldown| *cooldown <= 0.)
+            {
                 "Q ABILITY · READY"
             } else {
                 "Q RECHARGING"
@@ -1953,15 +2016,27 @@ async fn main() {
                 134.,
                 39.,
                 ability_label,
-                game.ability_mode,
+                game.ability_modes.iter().any(|mode| *mode),
             );
             pill(&font, 710., 82., 140., 39., "CLOSE TOOLS", true);
         } else {
             pill(&font, 12., 82., 112., 39., "TOOLS", false);
-            pill(&font, 650., 82., 82., 39., "PING", game.ping_mode);
-            let ability_label = if game.ability_mode {
+            pill(
+                &font,
+                650.,
+                82.,
+                82.,
+                39.,
+                "PING",
+                game.ping_modes.iter().any(|mode| *mode),
+            );
+            let ability_label = if game.ability_modes.iter().any(|mode| *mode) {
                 "TAP A TILE"
-            } else if game.ability_cooldown <= 0. {
+            } else if game
+                .ability_cooldowns
+                .iter()
+                .any(|cooldown| *cooldown <= 0.)
+            {
                 "ABILITY READY"
             } else {
                 "RECHARGING"
@@ -1973,7 +2048,7 @@ async fn main() {
                 120.,
                 39.,
                 ability_label,
-                game.ability_mode,
+                game.ability_modes.iter().any(|mode| *mode),
             );
         }
         pill(
@@ -2004,9 +2079,42 @@ async fn main() {
             &format!("KEEPERS {} / 4", game.players),
             false,
         );
-        pill(&font, 160., 568., 128., 74., "CORALIE", game.guardian == 0);
-        pill(&font, 294., 568., 128., 74., "FINN", game.guardian == 1);
-        pill(&font, 428., 568., 128., 74., "MIRA", game.guardian == 2);
+        pill(
+            &font,
+            160.,
+            568.,
+            128.,
+            74.,
+            "CORALIE",
+            game.guardian_for(0) == 0,
+        );
+        pill(
+            &font,
+            294.,
+            568.,
+            128.,
+            74.,
+            "FINN",
+            game.guardian_for(0) == 1,
+        );
+        pill(
+            &font,
+            428.,
+            568.,
+            128.,
+            74.,
+            "MIRA",
+            game.guardian_for(0) == 2,
+        );
+        for player in 0..game.players {
+            let center = [224., 358., 492.][game.guardian_for(player)];
+            draw_circle(
+                center - 18. + player as f32 * 9.,
+                576.,
+                3.5,
+                color([0xff8c74, 0x9ce8d6, 0xc9abff, 0xffdd8a][player], 1.),
+            );
+        }
         ui_text(&font, "TIDE MASON", 172., 632., 9., color(0xe4d7bd, 0.86));
         ui_text(&font, "DRIFT-WRIGHT", 306., 632., 9., color(0xe4d7bd, 0.86));
         ui_text(&font, "DUNE WEAVER", 440., 632., 9., color(0xe4d7bd, 0.86));
@@ -2017,7 +2125,7 @@ async fn main() {
             74.,
             74.,
             "FORT",
-            game.selected == Some(Plan::Fortress),
+            game.selected[0] == Some(Plan::Fortress),
         );
         pill(
             &font,
@@ -2026,7 +2134,7 @@ async fn main() {
             74.,
             74.,
             "SHELL",
-            game.selected == Some(Plan::Wall),
+            game.selected[0] == Some(Plan::Wall),
         );
         pill(
             &font,
@@ -2035,7 +2143,7 @@ async fn main() {
             74.,
             74.,
             "PATH",
-            game.selected == Some(Plan::Channel),
+            game.selected[0] == Some(Plan::Channel),
         );
         pill(
             &font,
@@ -2044,7 +2152,7 @@ async fn main() {
             74.,
             74.,
             "COVER",
-            game.selected == Some(Plan::Canopy),
+            game.selected[0] == Some(Plan::Canopy),
         );
         pill(
             &font,
@@ -2053,14 +2161,35 @@ async fn main() {
             74.,
             74.,
             "BEACON",
-            game.selected == Some(Plan::Beacon),
+            game.selected[0] == Some(Plan::Beacon),
         );
-        pill(&font, 935., 568., 55., 74., "GLOW", game.lantern_mode);
-        let instruction = if game.ability_mode {
+        pill(&font, 935., 568., 55., 74., "GLOW", game.lantern_modes[0]);
+        for player in 0..game.players {
+            let x = if let Some(plan) = game.selected[player] {
+                match plan {
+                    Plan::Fortress => 602.,
+                    Plan::Wall => 676.,
+                    Plan::Channel => 750.,
+                    Plan::Canopy => 824.,
+                    Plan::Beacon => 898.,
+                }
+            } else if game.lantern_modes[player] {
+                962.
+            } else {
+                continue;
+            };
+            draw_circle(
+                x - 22. + player as f32 * 8.,
+                576.,
+                3.5,
+                color([0xff8c74, 0x9ce8d6, 0xc9abff, 0xffdd8a][player], 1.),
+            );
+        }
+        let instruction = if game.ability_modes[0] {
             "Choose a tile for your guardian ability.".to_string()
-        } else if game.lantern_mode {
+        } else if game.lantern_modes[0] {
             "Bubble-Lantern · 4 Starlight Sand · protects and guides nearby.".to_string()
-        } else if let Some(plan) = game.selected {
+        } else if let Some(plan) = game.selected[0] {
             let c = plan.cost();
             match plan {
                 Plan::Fortress => format!(
@@ -2085,7 +2214,7 @@ async fn main() {
                 ),
             }
         } else {
-            match game.guardian {
+            match game.guardian_for(0) {
                 0 => "Coralie repairs nearby plans and builds Shell-Walls faster.".to_string(),
                 1 => "Finn marks surf early and builds Tide-Beacons faster.".to_string(),
                 _ => "Mira shooes gulls, rallies turtles and gathers extra gifts.".to_string(),
@@ -2403,8 +2532,8 @@ async fn main() {
             game.click(p.0 * sx, p.1 * sy, 0)
         }
         let touches = touches();
-        for (i, t) in touches.iter().enumerate() {
-            let player = i.min(3);
+        for t in touches.iter() {
+            let player = t.id as usize % game.players.max(1);
             if matches!(t.phase, TouchPhase::Ended | TouchPhase::Cancelled) {
                 game.cursors[player] = None;
             } else {
@@ -2424,28 +2553,28 @@ async fn main() {
             game.spawn_gull()
         }
         if is_key_pressed(KeyCode::P) {
-            game.ping_mode = true;
-            game.ability_mode = false;
-            game.lantern_mode = false;
-            game.selected = None
+            game.ping_modes[0] = true;
+            game.ability_modes[0] = false;
+            game.lantern_modes[0] = false;
+            game.selected[0] = None
         }
         if is_key_pressed(KeyCode::Q) {
-            if game.ability_cooldown <= 0. {
-                game.ability_mode = true;
-                game.ping_mode = false;
-                game.lantern_mode = false;
-                game.selected = None;
+            if game.ability_cooldowns[0] <= 0. {
+                game.ability_modes[0] = true;
+                game.ping_modes[0] = false;
+                game.lantern_modes[0] = false;
+                game.selected[0] = None;
                 game.toast("Tap a shore tile to focus your keeper ability.");
             }
         }
         if is_key_pressed(KeyCode::Key1) {
-            game.selected = Some(Plan::Fortress)
+            game.selected[0] = Some(Plan::Fortress)
         }
         if is_key_pressed(KeyCode::Key2) {
-            game.selected = Some(Plan::Wall)
+            game.selected[0] = Some(Plan::Wall)
         }
         if is_key_pressed(KeyCode::Key3) {
-            game.selected = Some(Plan::Channel)
+            game.selected[0] = Some(Plan::Channel)
         }
         game.update(dt);
         next_frame().await;
