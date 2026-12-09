@@ -38,7 +38,7 @@
   <button id="rotate-hint" type="button" aria-label="Enter fullscreen landscape mode">⤢ &nbsp; Full shore view · tap to rotate</button>
   <script src="mq_js_bundle.js"></script>
   <script>
-    load("tidekeepers.wasm?build=shore-v12");
+    load("tidekeepers.wasm?build=shore-v13");
     const loadingScreen=document.getElementById("loading"),gameCanvas=document.getElementById("glcanvas");
     const revealGame=()=>{if(gameCanvas.width>300&&gameCanvas.height>200){loadingScreen.classList.add("ready");return}setTimeout(revealGame,80)};
     setTimeout(revealGame,350);

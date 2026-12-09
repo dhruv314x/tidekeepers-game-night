@@ -169,7 +169,7 @@ impl Game {
             over: false,
             won: false,
             seed,
-            inv: [18, 16, 12],
+            inv: [10, 10, 6],
             players: 1,
             guardian: 0,
             selected: None,
@@ -809,7 +809,12 @@ impl Game {
                 self.guardian = 0;
                 self.step = 1;
             } else if self.step == 1 && self.demo_clock >= 2.5 {
-                if let Some(i) = self.patches.iter().position(|patch| patch.qty > 0) {
+                let gift = self
+                    .patches
+                    .iter()
+                    .position(|patch| patch.kind == 1 && patch.qty > 0)
+                    .or_else(|| self.patches.iter().position(|patch| patch.qty > 0));
+                if let Some(i) = gift {
                     let take = self.patches[i].qty.min(2);
                     self.patches[i].qty -= take;
                     self.inv[self.patches[i].kind] += take;

@@ -44,7 +44,7 @@ Up to four players use the same world, pool, and structures. Mouse and touch map
 | Bubble-Lantern | 0 / 0 / 4 | Instant | — | Erosion shield; Mira's guidance dome is wider |
 | Reinforce | 0 / 2 / 1 | Instant | +32 max HP | Tap a finished shore plan; up to 3 levels |
 
-Starting shared pool: 18 Glass / 16 Wood / 12 Starlight Sand. Gathering gives 2 units per tap, or 3 as Mira. Rescue splashes celebrate each safe landing; every five consecutive rescues add 1 Starlight Sand. Seven hatchlings start at the nest; pairs emerge every 24 / 18 / 12 seconds by phase. The rescue target is 56.
+Starting shared pool: 10 Glass / 10 Wood / 6 Starlight Sand. That covers one early plan; teams gather another gift before committing to a second structure. Gathering gives 2 units per tap, or 3 as Mira. Rescue splashes celebrate each safe landing; every five consecutive rescues add 1 Starlight Sand. Seven hatchlings start at the nest; pairs emerge every 24 / 18 / 12 seconds by phase. The rescue target is 56.
 
 ## Tutorial and controls
 
