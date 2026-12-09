@@ -848,6 +848,21 @@ impl Game {
                     build: 0.,
                 });
                 self.nav_version = self.nav_version.wrapping_add(1);
+                if let Some(turtle) = self.turtles.iter_mut().find(|turtle| turtle.active) {
+                    turtle.speed = 48.;
+                    turtle.path = vec![
+                        (504., 312.),
+                        (504., 360.),
+                        (456., 408.),
+                        (456., 456.),
+                        (456., 504.),
+                        (456., 552.),
+                        (456., 600.),
+                    ];
+                    turtle.path_at = 0;
+                    turtle.path_timer = 24.;
+                    turtle.path_version = self.nav_version;
+                }
                 self.step = 4;
             } else if self.step == 4 && self.demo_clock >= 11.5 {
                 self.spawn_wave();
@@ -1146,7 +1161,7 @@ impl Game {
             self.running = false;
             self.won = self.rescued >= GOAL
         }
-        if self.demo && self.demo_clock >= 22. {
+        if self.demo && self.demo_clock >= 22. && (self.rescued > 0 || self.demo_clock >= 36.) {
             self.demo = false;
             self.demo_finished = true;
             self.paused = true;
@@ -2065,7 +2080,11 @@ async fn main() {
                 ),
             }
         } else {
-            "Gather glowing gifts · choose a shore plan · protect the hatchling route".to_string()
+            match game.guardian {
+                0 => "Coralie repairs nearby plans and builds Shell-Walls faster.".to_string(),
+                1 => "Finn marks surf early and builds Tide-Beacons faster.".to_string(),
+                _ => "Mira shooes gulls, rallies turtles and gathers extra gifts.".to_string(),
+            }
         };
         soft_panel(
             215.,
@@ -2245,6 +2264,11 @@ async fn main() {
                     "WAVE WARNING",
                     "The glowing lane shows where the next wave will hit.",
                 )
+            } else if game.rescued == 0 {
+                (
+                    "FOLLOW THE HATCHLINGS",
+                    "A clear route to the water is what makes a rescue.",
+                )
             } else {
                 (
                     "SAFE RESCUE",
@@ -2278,7 +2302,11 @@ async fn main() {
             rounded_rect(294., 144., 5., 374., 2., color(0xd67a58, 0.85));
             ui_text(
                 &font,
-                "YOU'VE GOT THE SHORE",
+                if game.rescued > 0 {
+                    "YOU'VE GOT THE SHORE"
+                } else {
+                    "YOUR TURN ON THE SHORE"
+                },
                 326.,
                 174.,
                 22.,
@@ -2286,7 +2314,11 @@ async fn main() {
             );
             ui_text(
                 &font,
-                "A few words you just saw:",
+                if game.rescued > 0 {
+                    "You saw a hatchling reach the sea. Key words:"
+                } else {
+                    "The demo couldn't finish a rescue. Key words:"
+                },
                 326.,
                 202.,
                 15.,

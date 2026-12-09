@@ -48,7 +48,7 @@ Starting shared pool: 18 Glass / 16 Wood / 12 Starlight Sand. Gathering gives 2 
 
 ## Tutorial and controls
 
-The opening card offers an automatic shore demo or immediate play. The 22-second demo performs gathering, channel and shell-wall placement, and surf defense while explaining Gifts, Driftwood Channels, Shell-Walls, Waves, Tide, and safe rescues. The glossary card then starts a fresh match at 0:00. The match does not require tutorial actions. Debug bar: speed, +60 seconds, spawn wave, spawn gull, ping, pause. Keyboard: Space pause, W wave, G gull, P ping, Q keeper ability, 1–3 plan selection. Touch and mouse share the same controls.
+The opening card offers an automatic shore demo or immediate play. The demo performs gathering, channel and shell-wall placement, and surf defense while explaining Gifts, Driftwood Channels, Shell-Walls, Waves, Tide, and safe rescues. It waits for an actual hatchling rescue before presenting the successful ending; otherwise it continues briefly and tells the player to take over. The glossary card then starts a fresh match at 0:00. Guardian-specific instruction text explains each role's ability and build advantage. The match does not require tutorial actions. Debug bar: speed, +60 seconds, spawn wave, spawn gull, ping, pause. Keyboard: Space pause, W wave, G gull, P ping, Q keeper ability, 1–3 plan selection. Touch and mouse share the same controls.
 
 ## Build and deploy
 
