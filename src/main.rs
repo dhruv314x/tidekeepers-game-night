@@ -4,7 +4,8 @@ use std::collections::HashSet;
 const W: f32 = 1000.0;
 const H: f32 = 650.0;
 const GRID: f32 = 48.0;
-const GOAL: u32 = 56;
+const MATCH_LENGTH: f32 = 180.;
+const GOAL: u32 = 12;
 
 fn conf() -> Conf {
     Conf {
@@ -31,7 +32,7 @@ impl Plan {
         match self {
             Self::Fortress => [7, 2, 4],
             Self::Wall => [3, 5, 2],
-            Self::Channel => [1, 6, 2],
+            Self::Channel => [3, 0, 0],
             Self::Canopy => [4, 3, 3],
             Self::Beacon => [5, 1, 3],
         }
@@ -108,7 +109,6 @@ struct Gull {
 struct Patch {
     x: f32,
     y: f32,
-    kind: usize,
     qty: u32,
 }
 struct Ping {
@@ -151,9 +151,6 @@ struct Game {
     toast_time: f32,
     tutorial: bool,
     step: usize,
-    demo: bool,
-    demo_finished: bool,
-    demo_clock: f32,
     speed: f32,
     paused: bool,
     debug_open: bool,
@@ -170,7 +167,7 @@ impl Game {
             over: false,
             won: false,
             seed,
-            inv: [10, 10, 6],
+            inv: [1, 0, 0],
             players: 1,
             guardians: [0; 4],
             selected: [None; 4],
@@ -198,9 +195,6 @@ impl Game {
             toast_time: 0.,
             tutorial: true,
             step: 0,
-            demo: false,
-            demo_finished: false,
-            demo_clock: 0.,
             speed: 1.,
             paused: false,
             debug_open: false,
@@ -209,20 +203,14 @@ impl Game {
             rescue_streak: 0,
             streak_timer: 0.,
         };
-        for _ in 0..7 {
+        for _ in 0..5 {
             g.spawn_turtle();
         }
-        let types = [0, 1, 2, 0, 2, 1, 0, 1, 2, 0, 1, 2];
-        for k in types.iter() {
+        for _ in 0..12 {
             let x = 90. + g.rand() * 820.;
             let y = 260. + g.rand() * 235.;
             let qty = 4 + (g.rand() * 3.) as u32;
-            g.patches.push(Patch {
-                x,
-                y,
-                kind: *k,
-                qty,
-            });
+            g.patches.push(Patch { x, y, qty });
         }
         g
     }
@@ -239,9 +227,9 @@ impl Game {
         self.toast_time = 2.4
     }
     fn phase(&self) -> usize {
-        if self.time < 180. {
+        if self.time < 60. {
             0
-        } else if self.time < 360. {
+        } else if self.time < 120. {
             1
         } else {
             2
@@ -249,12 +237,12 @@ impl Game {
     }
     fn tide(&self) -> f32 {
         let t = self.time;
-        if t < 180. {
-            0.08 + 0.34 * t / 180.
-        } else if t < 360. {
-            0.42 + 0.35 * (t - 180.) / 180.
+        if t < 60. {
+            0.08 + 0.34 * t / 60.
+        } else if t < 120. {
+            0.42 + 0.35 * (t - 60.) / 60.
         } else {
-            0.77 + 0.23 * (t - 360.) / 120.
+            0.77 + 0.23 * (t - 120.) / 60.
         }
     }
     fn shore(&self) -> f32 {
@@ -456,7 +444,7 @@ impl Game {
         if !self.tutorial {
             return;
         }
-        let sequence = [0, 1, 2];
+        let sequence = [1, 2];
         let expect = sequence[self.step.min(sequence.len() - 1)];
         if a == expect {
             self.step += 1;
@@ -468,34 +456,12 @@ impl Game {
     }
     fn click(&mut self, x: f32, y: f32, player: usize) {
         let slot = self.player_slot(player);
-        if self.demo_finished {
-            if hit(x, y, 370., 379., 260., 52.) {
-                *self = Game::new(self.seed.wrapping_add(7919));
-                self.tutorial = false;
-                self.running = true;
-            } else if hit(x, y, 400., 438., 200., 40.) {
-                *self = Game::new(self.seed);
-            }
-            return;
-        }
-        if self.demo && hit(x, y, 820., 535., 160., 29.) {
-            self.demo = false;
-            self.demo_finished = true;
-            self.paused = true;
-            return;
-        }
-        if self.demo {
-            return;
-        }
         if self.tutorial && !self.running {
             if hit(x, y, 390., 350., 220., 55.) {
                 self.running = true;
-                self.tutorial = false;
-                self.demo = true;
-                self.demo_clock = 0.;
+                self.tutorial = true;
                 self.step = 0;
-                self.speed = 2.5;
-                self.toast("Auto-demo starting: watch the shore build itself.")
+                self.toast("Tap a glowing shell patch to collect shells.")
             } else if hit(x, y, 406., 417., 188., 38.) {
                 self.running = true;
                 self.tutorial = false
@@ -529,25 +495,6 @@ impl Game {
             return;
         }
         if (82. ..121.).contains(&y) && !self.debug_open {
-            if hit(x, y, 650., 82., 82., 39.) {
-                self.ping_modes[slot] = true;
-                self.ability_modes[slot] = false;
-                self.selected[slot] = None;
-                self.lantern_modes[slot] = false;
-            } else if hit(x, y, 738., 82., 120., 39.) {
-                if self.ability_cooldowns[slot] <= 0. {
-                    self.ability_modes[slot] = true;
-                    self.selected[slot] = None;
-                    self.lantern_modes[slot] = false;
-                    self.ping_modes[slot] = false;
-                    self.toast("Tap a shore tile to focus your keeper ability.");
-                } else {
-                    self.toast(&format!(
-                        "Ability recharges in {}s.",
-                        self.ability_cooldowns[slot].ceil() as u32
-                    ));
-                }
-            }
             return;
         }
         if self.debug_open {
@@ -566,118 +513,32 @@ impl Game {
                 return;
             }
             if hit(x, y, 199., 82., 92., 39.) {
-                self.time = (self.time + 60.).min(480.);
+                self.time = (self.time + 30.).min(MATCH_LENGTH);
                 return;
             }
             if hit(x, y, 296., 82., 74., 39.) {
                 self.spawn_wave();
                 return;
             }
-            if hit(x, y, 375., 82., 80., 39.) {
-                self.spawn_gull();
-                return;
-            }
-            if hit(x, y, 460., 82., 82., 39.) {
-                self.ping_modes[slot] = true;
-                self.ability_modes[slot] = false;
-                self.selected[slot] = None;
-                self.lantern_modes[slot] = false;
-                return;
-            }
-            if hit(x, y, 550., 82., 134., 39.) {
-                if self.ability_cooldowns[slot] <= 0. {
-                    self.ability_modes[slot] = true;
-                    self.selected[slot] = None;
-                    self.lantern_modes[slot] = false;
-                    self.ping_modes[slot] = false;
-                    self.toast("Tap a shore tile to focus your keeper ability.");
-                } else {
-                    self.toast(&format!(
-                        "Ability recharges in {}s.",
-                        self.ability_cooldowns[slot].ceil() as u32
-                    ));
-                }
-                return;
-            }
         }
         if (82. ..121.).contains(&y) {
             return;
         }
-        if y > 565. && x < 156. {
-            self.players = (self.players % 4) + 1;
-            self.toast(&format!("{} keepers on the shared shore", self.players));
-            return;
-        }
         if y > 565. {
-            if hit(x, y, 160., 568., 130., 74.) {
-                let slot = self.player_slot(player);
-                self.guardians[slot] = 0;
-                self.toast(&format!(
-                    "Keeper {} chose Coralie: repair and brace.",
-                    slot + 1
-                ));
-                self.lesson(0);
+            if hit(x, y, 10., 568., 180., 74.) {
+                self.players = (self.players % 4) + 1;
+                self.toast(&format!("{} keepers sharing one shore", self.players));
                 return;
             }
-            if hit(x, y, 294., 568., 130., 74.) {
-                let slot = self.player_slot(player);
-                self.guardians[slot] = 1;
-                self.toast(&format!("Keeper {} chose Finn: surf forecast.", slot + 1));
-                self.lesson(0);
-                return;
-            }
-            if hit(x, y, 428., 568., 130., 74.) {
-                let slot = self.player_slot(player);
-                self.guardians[slot] = 2;
-                self.toast(&format!(
-                    "Keeper {} chose Mira: gather and guide.",
-                    slot + 1
-                ));
-                self.lesson(0);
-                return;
-            }
-            if hit(x, y, 565., 568., 74., 74.) {
-                self.selected[slot] = Some(Plan::Fortress);
-                self.lantern_modes[slot] = false;
-                self.ping_modes[slot] = false;
-                self.ability_modes[slot] = false;
-                return;
-            }
-            if hit(x, y, 639., 568., 74., 74.) {
-                self.selected[slot] = Some(Plan::Wall);
-                self.lantern_modes[slot] = false;
-                self.ping_modes[slot] = false;
-                self.ability_modes[slot] = false;
-                return;
-            }
-            if hit(x, y, 713., 568., 74., 74.) {
+            if hit(x, y, 650., 568., 340., 74.) {
                 self.selected[slot] = Some(Plan::Channel);
                 self.lantern_modes[slot] = false;
                 self.ping_modes[slot] = false;
                 self.ability_modes[slot] = false;
+                self.toast("Path selected. Tap the beach to guide hatchlings.");
                 return;
             }
-            if hit(x, y, 787., 568., 74., 74.) {
-                self.selected[slot] = Some(Plan::Canopy);
-                self.lantern_modes[slot] = false;
-                self.ping_modes[slot] = false;
-                self.ability_modes[slot] = false;
-                return;
-            }
-            if hit(x, y, 861., 568., 74., 74.) {
-                self.selected[slot] = Some(Plan::Beacon);
-                self.lantern_modes[slot] = false;
-                self.ping_modes[slot] = false;
-                self.ability_modes[slot] = false;
-                return;
-            }
-            if hit(x, y, 935., 568., 55., 74.) {
-                self.lantern_modes[slot] = true;
-                self.selected[slot] = None;
-                self.ping_modes[slot] = false;
-                self.ability_modes[slot] = false;
-                return;
-            }
+            return;
         }
         if self.ability_modes[slot] {
             self.activate_keeper_ability(x, y, player);
@@ -697,8 +558,8 @@ impl Game {
             return;
         }
         if self.lantern_modes[slot] {
-            if self.inv[2] >= 4 {
-                self.inv[2] -= 4;
+            if self.inv[0] >= 4 {
+                self.inv[0] -= 4;
                 let r = if self.guardian_for(player) == 2 {
                     106.
                 } else {
@@ -706,9 +567,9 @@ impl Game {
                 };
                 self.lanterns.push((x, y, r));
                 self.lesson(4);
-                self.toast("Bubble lantern placed — a safe little glow.")
+                self.toast("Glow placed — a safe little shore light.")
             } else {
-                self.toast("Gather 4 starlight sand first.")
+                self.toast("Gather 4 shells first.")
             }
             self.lantern_modes[slot] = false;
             return;
@@ -722,12 +583,16 @@ impl Game {
                 .qty
                 .min(if self.guardian_for(player) == 2 { 3 } else { 2 });
             self.patches[i].qty -= take;
-            self.inv[self.patches[i].kind] += take;
+            self.inv[0] += take;
             self.lesson(1);
-            self.toast("Supplies added to the shared pool!");
+            self.toast("Shells collected. Tap PATH to place a tile.");
             return;
         }
         if let Some(plan) = self.selected[slot] {
+            if plan != Plan::Channel {
+                self.toast("The path is your only build for now.");
+                return;
+            }
             if y < 215. || y > self.shore() - 12. {
                 self.toast("Build on the dry, highlighted beach.");
                 return;
@@ -804,9 +669,8 @@ impl Game {
             if b.build > 0. {
                 return;
             }
-            if self.inv[1] >= 2 && self.inv[2] >= 1 && b.level < 3 {
-                self.inv[1] -= 2;
-                self.inv[2] -= 1;
+            if self.inv[0] >= 1 && b.level < 3 {
+                self.inv[0] -= 1;
                 b.level += 1;
                 b.max += 32.;
                 b.hp = (b.hp + 20.).min(b.max);
@@ -831,81 +695,6 @@ impl Game {
             p.age += dt
         }
         self.pings.retain(|p| p.age < 2.2);
-        if self.demo {
-            self.demo_clock += dt;
-            if self.step == 0 && self.demo_clock >= 0.8 {
-                self.guardians[0] = 0;
-                self.step = 1;
-            } else if self.step == 1 && self.demo_clock >= 2.5 {
-                let gift = self
-                    .patches
-                    .iter()
-                    .position(|patch| patch.kind == 1 && patch.qty > 0)
-                    .or_else(|| self.patches.iter().position(|patch| patch.qty > 0));
-                if let Some(i) = gift {
-                    let take = self.patches[i].qty.min(2);
-                    self.patches[i].qty -= take;
-                    self.inv[self.patches[i].kind] += take;
-                }
-                self.step = 2;
-            } else if self.step == 2 && self.demo_clock >= 5.2 {
-                let plan = Plan::Channel;
-                let cost = plan.cost();
-                for (pool, amount) in self.inv.iter_mut().zip(cost) {
-                    *pool = pool.saturating_sub(amount);
-                }
-                self.builds.push(Build {
-                    x: 504.,
-                    y: 360.,
-                    plan,
-                    hp: plan.hp(),
-                    max: plan.hp(),
-                    level: 1,
-                    build: 0.,
-                });
-                self.nav_version = self.nav_version.wrapping_add(1);
-                self.step = 3;
-            } else if self.step == 3 && self.demo_clock >= 8.3 {
-                let plan = Plan::Wall;
-                let cost = plan.cost();
-                for (pool, amount) in self.inv.iter_mut().zip(cost) {
-                    *pool = pool.saturating_sub(amount);
-                }
-                self.builds.push(Build {
-                    x: 504.,
-                    y: 456.,
-                    plan,
-                    hp: plan.hp(),
-                    max: plan.hp(),
-                    level: 1,
-                    build: 0.,
-                });
-                self.nav_version = self.nav_version.wrapping_add(1);
-                if let Some(turtle) = self.turtles.iter_mut().find(|turtle| turtle.active) {
-                    turtle.speed = 48.;
-                    turtle.path = vec![
-                        (504., 312.),
-                        (504., 360.),
-                        (456., 408.),
-                        (456., 456.),
-                        (456., 504.),
-                        (456., 552.),
-                        (456., 600.),
-                    ];
-                    turtle.path_at = 0;
-                    turtle.path_timer = 24.;
-                    turtle.path_version = self.nav_version;
-                }
-                self.step = 4;
-            } else if self.step == 4 && self.demo_clock >= 11.5 {
-                self.spawn_wave();
-                if let Some(wave) = self.waves.last_mut() {
-                    wave.x = 500.;
-                    wave.warn = 2.5;
-                }
-                self.step = 5;
-            }
-        }
         if self.over || !self.running || self.paused || self.tutorial {
             return;
         }
@@ -914,7 +703,7 @@ impl Game {
             splash.age += d;
         }
         self.splashes.retain(|splash| splash.age < 0.95);
-        self.time = (self.time + d).min(480.);
+        self.time = (self.time + d).min(MATCH_LENGTH);
         for cooldown in &mut self.ability_cooldowns {
             *cooldown = (*cooldown - d).max(0.);
         }
@@ -936,16 +725,16 @@ impl Game {
             self.spawn_wave()
         }
         let brood = [24., 18., 12.][self.phase()];
-        if self.brood >= brood && self.time < 480. {
+        if self.brood >= brood && self.time < MATCH_LENGTH {
             self.brood = 0.;
             self.spawn_turtle();
             self.spawn_turtle()
         }
-        if self.gull_clock > if self.phase() == 2 { 34. } else { 52. } {
+        if self.gull_clock > MATCH_LENGTH + 1. {
             self.gull_clock = 0.;
             self.spawn_gull()
         }
-        if self.wind_clock > if self.phase() == 2 { 43. } else { 56. } {
+        if self.wind_clock > MATCH_LENGTH + 1. {
             self.wind_clock = 0.;
             let x = 150. + self.rand() * 700.;
             let y = 270. + self.rand() * 180.;
@@ -1068,16 +857,16 @@ impl Game {
             self.waves.remove(i);
         }
         if deflected > 0 {
-            self.inv[2] += deflected as u32;
+            self.inv[0] += deflected as u32;
             if stalled_turtles > 0 {
                 self.toast(&format!(
-                    "Surf turned; {} hatchling(s) delayed. +1 Starlight Sand.",
+                    "Surf turned; {} hatchling(s) delayed. +1 shell.",
                     stalled_turtles
                 ));
             } else if deflected == 1 {
-                self.toast("Shell-Wall turned the surf! +1 Starlight Sand.");
+                self.toast("Surf turned! +1 shell for the team.");
             } else {
-                self.toast("Surf turned! +Starlight Sand for the team.");
+                self.toast("Surf turned! Shells added to the pool.");
             }
         } else if stalled_turtles > 0 && worn_plans > 0 {
             self.toast(&format!(
@@ -1204,11 +993,11 @@ impl Game {
                     big: false,
                 });
                 if self.rescue_streak % 5 == 0 {
-                    self.inv[2] += 1;
+                    self.inv[0] += 1;
                     if let Some(splash) = self.splashes.last_mut() {
                         splash.big = true;
                     }
-                    self.toast("5 SAFE! +1 STARLIGHT SAND");
+                    self.toast("5 SAFE! +1 SHELL");
                 }
                 if self.rescued >= GOAL {
                     self.over = true;
@@ -1217,16 +1006,10 @@ impl Game {
                 }
             }
         }
-        if self.time >= 480. {
+        if self.time >= MATCH_LENGTH {
             self.over = true;
             self.running = false;
             self.won = self.rescued >= GOAL
-        }
-        if self.demo && self.demo_clock >= 22. && (self.rescued > 0 || self.demo_clock >= 36.) {
-            self.demo = false;
-            self.demo_finished = true;
-            self.paused = true;
-            self.speed = 1.;
         }
     }
 }
@@ -1318,9 +1101,9 @@ async fn main() {
             ..Default::default()
         };
         set_camera(&cam);
-        let light_phase = if game.time < 180. {
+        let light_phase = if game.time < 60. {
             0
-        } else if game.time < 360. {
+        } else if game.time < 120. {
             1
         } else if game.time < 450. {
             2
@@ -1423,24 +1206,9 @@ async fn main() {
         }
         for p in &game.patches {
             if p.qty > 0 {
-                let cc = [
-                    color(0x9de7d8, 1.),
-                    color(0xb57b53, 1.),
-                    color(0xead4ff, 1.),
-                ][p.kind];
-                draw_circle(
-                    p.x,
-                    p.y,
-                    21.,
-                    color([0x71d7c9, 0xbe9168, 0xcab3ef][p.kind], 0.08),
-                );
-                draw_circle_lines(
-                    p.x,
-                    p.y,
-                    15.,
-                    1.,
-                    color([0xb8fff1, 0xe4c6a0, 0xf1ddff][p.kind], 0.42),
-                );
+                let cc = color(0xffd47b, 1.);
+                draw_circle(p.x, p.y, 21., color(0xffd47b, 0.08));
+                draw_circle_lines(p.x, p.y, 15., 1., color(0xffedb1, 0.62));
                 draw_ellipse(p.x, p.y + 7., 13., 5., 0., color(0x674939, 0.18));
                 draw_circle(p.x, p.y - 2., 10., cc);
                 draw_circle(p.x - 2., p.y - 4., 3., color(0xffffff, 0.92));
@@ -1879,7 +1647,7 @@ async fn main() {
         draw_circle(37., 35., 4., color(0xb6e9ac, 1.));
         draw_circle(38., 34., 1., color(0x143f49, 1.));
         ui_text(&font, "TIDEKEEPERS", 57., 31., 20., color(0xffedc7, 1.));
-        let phase = ["LOW EBB", "SWELLING SURF", "GOLDEN SURGE"][game.phase()];
+        let phase = ["CALM SHORE", "RISING SURF", "HIGH TIDE"][game.phase()];
         let light_name = ["DAYLIGHT", "GOLDEN HOUR", "SUNSET", "BLUE HOUR"][light_phase];
         ui_text(&font, phase, 58., 50., 12., color(0xa8e4d5, 1.));
         ui_text(&font, light_name, 58., 63., 10., color(0xffcf91, 0.92));
@@ -1894,7 +1662,7 @@ async fn main() {
         );
         ui_text(
             &font,
-            &format!("HIGH TIDE IN {}", format_time(480. - game.time)),
+            &format!("HIGH TIDE IN {}", format_time(MATCH_LENGTH - game.time)),
             369.,
             36.,
             13.,
@@ -1914,11 +1682,7 @@ async fn main() {
             });
         ui_text(
             &font,
-            &format!(
-                "{}  ·  GULL {:02}s",
-                surf_status,
-                (if game.phase() == 2 { 34. } else { 52. } - game.gull_clock).max(0.) as u32
-            ),
+            &format!("{}", surf_status,),
             790.,
             27.,
             11.,
@@ -1951,32 +1715,14 @@ async fn main() {
                 color(0xffd58c, 0.95),
             );
         }
-        draw_circle(551., 27., 4., color(0x89e1d1, 1.));
+        draw_circle(614., 27., 5., color(0xffdd91, 1.));
         ui_text(
             &font,
-            &format!("GLASS {}", game.inv[0]),
-            562.,
+            &format!("SHELLS {}", game.inv[0]),
+            628.,
             31.,
-            12.,
-            color(0xd7f1dc, 1.),
-        );
-        draw_circle(641., 27., 4., color(0xd69a68, 1.));
-        ui_text(
-            &font,
-            &format!("WOOD {}", game.inv[1]),
-            652.,
-            31.,
-            12.,
-            color(0xf3dfc0, 1.),
-        );
-        draw_circle(728., 27., 4., color(0xe2c9f3, 1.));
-        ui_text(
-            &font,
-            &format!("STAR {}", game.inv[2]),
-            739.,
-            31.,
-            12.,
-            color(0xf0e4fb, 1.),
+            15.,
+            color(0xffedc7, 1.),
         );
         if game.debug_open {
             pill(
@@ -1994,30 +1740,8 @@ async fn main() {
                 },
                 false,
             );
-            pill(&font, 199., 82., 92., 39., "+60 SEC", false);
+            pill(&font, 199., 82., 92., 39., "+30 SEC", false);
             pill(&font, 296., 82., 74., 39., "WAVE", false);
-            pill(&font, 375., 82., 80., 39., "GULL", false);
-            pill(&font, 460., 82., 82., 39., "PING", false);
-            let ability_label = if game.ability_modes.iter().any(|mode| *mode) {
-                "TAP THE SHORE"
-            } else if game
-                .ability_cooldowns
-                .iter()
-                .any(|cooldown| *cooldown <= 0.)
-            {
-                "Q ABILITY · READY"
-            } else {
-                "Q RECHARGING"
-            };
-            pill(
-                &font,
-                550.,
-                82.,
-                134.,
-                39.,
-                ability_label,
-                game.ability_modes.iter().any(|mode| *mode),
-            );
             pill(&font, 710., 82., 140., 39., "CLOSE TOOLS", true);
         } else {
             pill(&font, 12., 82., 112., 39., "TOOLS", false);
@@ -2025,30 +1749,10 @@ async fn main() {
                 &font,
                 650.,
                 82.,
-                82.,
+                208.,
                 39.,
-                "PING",
-                game.ping_modes.iter().any(|mode| *mode),
-            );
-            let ability_label = if game.ability_modes.iter().any(|mode| *mode) {
-                "TAP A TILE"
-            } else if game
-                .ability_cooldowns
-                .iter()
-                .any(|cooldown| *cooldown <= 0.)
-            {
-                "ABILITY READY"
-            } else {
-                "RECHARGING"
-            };
-            pill(
-                &font,
-                738.,
-                82.,
-                120.,
-                39.,
-                ability_label,
-                game.ability_modes.iter().any(|mode| *mode),
+                "COLLECT · GUIDE · REPAIR",
+                false,
             );
         }
         pill(
@@ -2069,156 +1773,58 @@ async fn main() {
             color(0x123f49, 0.98),
             color(0xe8d5a9, 0.24),
         );
-        draw_line(557., 575., 557., 637., 1., color(0xd6e4cf, 0.24));
         pill(
             &font,
             10.,
             568.,
-            142.,
+            180.,
             74.,
-            &format!("KEEPERS {} / 4", game.players),
+            &format!("PLAYERS {} / 4", game.players),
             false,
         );
+        draw_circle(227., 604., 10., color(0xffdd91, 1.));
+        ui_text(
+            &font,
+            &format!("{} SHELLS", game.inv[0]),
+            248.,
+            611.,
+            19.,
+            color(0xffedc7, 1.),
+        );
+        ui_text(
+            &font,
+            "Collect shells · guide turtles · repair after waves.",
+            382.,
+            607.,
+            14.,
+            color(0xd7e9d6, 0.95),
+        );
+        let path_selected = game
+            .selected
+            .iter()
+            .take(game.players)
+            .any(|plan| *plan == Some(Plan::Channel));
         pill(
             &font,
-            160.,
+            650.,
             568.,
-            128.,
+            340.,
             74.,
-            "CORALIE",
-            game.guardian_for(0) == 0,
-        );
-        pill(
-            &font,
-            294.,
-            568.,
-            128.,
-            74.,
-            "FINN",
-            game.guardian_for(0) == 1,
-        );
-        pill(
-            &font,
-            428.,
-            568.,
-            128.,
-            74.,
-            "MIRA",
-            game.guardian_for(0) == 2,
-        );
-        for player in 0..game.players {
-            let center = [224., 358., 492.][game.guardian_for(player)];
-            draw_circle(
-                center - 18. + player as f32 * 9.,
-                576.,
-                3.5,
-                color([0xff8c74, 0x9ce8d6, 0xc9abff, 0xffdd8a][player], 1.),
-            );
-        }
-        ui_text(&font, "TIDE MASON", 172., 632., 9., color(0xe4d7bd, 0.86));
-        ui_text(&font, "DRIFT-WRIGHT", 306., 632., 9., color(0xe4d7bd, 0.86));
-        ui_text(&font, "DUNE WEAVER", 440., 632., 9., color(0xe4d7bd, 0.86));
-        pill(
-            &font,
-            565.,
-            568.,
-            74.,
-            74.,
-            "FORT",
-            game.selected[0] == Some(Plan::Fortress),
-        );
-        pill(
-            &font,
-            639.,
-            568.,
-            74.,
-            74.,
-            "SHELL",
-            game.selected[0] == Some(Plan::Wall),
-        );
-        pill(
-            &font,
-            713.,
-            568.,
-            74.,
-            74.,
-            "PATH",
-            game.selected[0] == Some(Plan::Channel),
-        );
-        pill(
-            &font,
-            787.,
-            568.,
-            74.,
-            74.,
-            "COVER",
-            game.selected[0] == Some(Plan::Canopy),
-        );
-        pill(
-            &font,
-            861.,
-            568.,
-            74.,
-            74.,
-            "BEACON",
-            game.selected[0] == Some(Plan::Beacon),
-        );
-        pill(&font, 935., 568., 55., 74., "GLOW", game.lantern_modes[0]);
-        for player in 0..game.players {
-            let x = if let Some(plan) = game.selected[player] {
-                match plan {
-                    Plan::Fortress => 602.,
-                    Plan::Wall => 676.,
-                    Plan::Channel => 750.,
-                    Plan::Canopy => 824.,
-                    Plan::Beacon => 898.,
-                }
-            } else if game.lantern_modes[player] {
-                962.
+            if path_selected {
+                "TAP BEACH TO PLACE PATH"
             } else {
-                continue;
-            };
-            draw_circle(
-                x - 22. + player as f32 * 8.,
-                576.,
-                3.5,
-                color([0xff8c74, 0x9ce8d6, 0xc9abff, 0xffdd8a][player], 1.),
-            );
-        }
-        let instruction = if game.ability_modes[0] {
-            "Choose a tile for your guardian ability.".to_string()
-        } else if game.lantern_modes[0] {
-            "Bubble-Lantern · 4 Starlight Sand · protects and guides nearby.".to_string()
-        } else if let Some(plan) = game.selected[0] {
-            let c = plan.cost();
-            match plan {
-                Plan::Fortress => format!(
-                    "ANCHOR · Glass {} / Wood {} / Star {} · shelters nearby plans",
-                    c[0], c[1], c[2]
-                ),
-                Plan::Wall => format!(
-                    "SHELL WALL · Glass {} / Wood {} / Star {} · turns breaking surf",
-                    c[0], c[1], c[2]
-                ),
-                Plan::Channel => format!(
-                    "DRIFTWOOD PATH · Glass {} / Wood {} / Star {} · hatchlings hurry",
-                    c[0], c[1], c[2]
-                ),
-                Plan::Canopy => format!(
-                    "SHELL CANOPY · Glass {} / Wood {} / Star {} · keeps gulls away",
-                    c[0], c[1], c[2]
-                ),
-                Plan::Beacon => format!(
-                    "TIDE BEACON · Glass {} / Wood {} / Star {} · warns early of surf",
-                    c[0], c[1], c[2]
-                ),
-            }
+                "BUILD PATH · 3 SHELLS"
+            },
+            path_selected,
+        );
+        let instruction = if path_selected {
+            "Choose a dry tile between the nest and the water.".to_string()
+        } else if game.tutorial && game.step == 0 {
+            "Step 1 of 2 · Collect shells from a glowing patch.".to_string()
+        } else if game.tutorial && game.step == 1 {
+            "Step 2 of 2 · Build a path toward the water.".to_string()
         } else {
-            match game.guardian_for(0) {
-                0 => "Coralie repairs nearby plans and builds Shell-Walls faster.".to_string(),
-                1 => "Finn marks surf early and builds Tide-Beacons faster.".to_string(),
-                _ => "Mira shooes gulls, rallies turtles and gathers extra gifts.".to_string(),
-            }
+            "Collect shells · guide hatchlings · repair the path after waves.".to_string()
         };
         soft_panel(
             215.,
@@ -2242,7 +1848,7 @@ async fn main() {
             );
             ui_text(&font, &game.toast, 318., 516., 14., color(0xffefcf, 1.));
         }
-        if game.tutorial && (!game.running || game.step < 3) {
+        if game.tutorial && (!game.running || game.step < 2) {
             if game.running {
                 soft_panel(
                     320.,
@@ -2278,7 +1884,7 @@ async fn main() {
                 );
                 ui_text(
                     &font,
-                    "Watch a short demo: the shore plays itself.",
+                    "Collect shells, then guide turtles with a path.",
                     326.,
                     232.,
                     16.,
@@ -2286,7 +1892,7 @@ async fn main() {
                 );
                 ui_text(
                     &font,
-                    "We explain the game words as they appear.",
+                    "A quick lesson lets you try both actions.",
                     314.,
                     261.,
                     15.,
@@ -2315,12 +1921,12 @@ async fn main() {
                 for sparkle in [(397., 300.), (604., 327.)] {
                     draw_circle(sparkle.0, sparkle.1, 2., color(0x66cfc0, 0.9));
                 }
-                pill(&font, 385., 350., 230., 55., "WATCH AUTO DEMO", true);
+                pill(&font, 385., 350., 230., 55., "PLAY QUICK LESSON", true);
                 pill(&font, 406., 417., 188., 38., "SKIP · PLAY NOW", false);
             } else {
                 ui_text(
                     &font,
-                    "THREE QUICK STEPS",
+                    "TWO QUICK STEPS",
                     345.,
                     177.,
                     18.,
@@ -2328,20 +1934,19 @@ async fn main() {
                 );
                 ui_text(
                     &font,
-                    &format!("{} OF 3", game.step + 1),
+                    &format!("{} OF 2", game.step + 1),
                     602.,
                     177.,
                     13.,
                     color(0xc98157, 1.),
                 );
                 let steps = [
-                    "Choose any keeper along the bottom.",
-                    "Tap one glowing gift to gather supplies.",
-                    "Choose PATH, then tap dry sand.",
+                    "Tap a glowing shell patch to collect shells.",
+                    "Build a path tile toward the water.",
                 ];
                 ui_text(
                     &font,
-                    steps[game.step.min(2)],
+                    steps[game.step.min(1)],
                     345.,
                     220.,
                     16.,
@@ -2358,140 +1963,17 @@ async fn main() {
                 pill(&font, 406., 253., 188., 38., "SKIP TUTORIAL", false);
             }
         }
-        if game.tutorial && game.running && game.step < 3 {
+        if game.tutorial && game.running && game.step < 2 {
             let pulse = 0.48 + (get_time() as f32 * 4.).sin().abs() * 0.42;
             match game.step {
-                0 => draw_rectangle_lines(157., 566., 401., 76., 3., color(0xffd271, pulse)),
-                1 => {
+                0 => {
                     if let Some(patch) = game.patches.iter().find(|patch| patch.qty > 0) {
-                        draw_circle_lines(patch.x, patch.y, 22., 3., color(0xffd271, pulse));
+                        draw_circle_lines(patch.x, patch.y, 26., 3., color(0xffd271, pulse));
                     }
                 }
-                2 => draw_rectangle_lines(710., 566., 78., 76., 3., color(0xffd271, pulse)),
-                3 => draw_rectangle_lines(636., 566., 78., 76., 3., color(0xffd271, pulse)),
-                _ => draw_rectangle_lines(710., 566., 78., 76., 3., color(0xffd271, pulse)),
+                1 => draw_rectangle_lines(648., 566., 344., 78., 3., color(0xffd271, pulse)),
+                _ => draw_rectangle_lines(648., 566., 344., 78., 3., color(0xffd271, pulse)),
             }
-        }
-        if game.demo {
-            let (term, explanation) = if game.demo_clock < 2.5 {
-                (
-                    "GIFT",
-                    "Glowing gifts hold shared supplies: glass, wood and star sand.",
-                )
-            } else if game.demo_clock < 5.2 {
-                (
-                    "DRIFTWOOD CHANNEL",
-                    "A path that guides hatchlings and helps them hurry.",
-                )
-            } else if game.demo_clock < 8.3 {
-                (
-                    "SHELL WALL",
-                    "A shore barrier that softens and redirects incoming surf.",
-                )
-            } else if game.demo_clock < 11.5 {
-                (
-                    "RISING TIDE",
-                    "The waterline moves inland as the 8-minute sunset runs out.",
-                )
-            } else if game.demo_clock < 18. {
-                (
-                    "WAVE WARNING",
-                    "The glowing lane shows where the next wave will hit.",
-                )
-            } else if game.rescued == 0 {
-                (
-                    "FOLLOW THE HATCHLINGS",
-                    "A clear route to the water is what makes a rescue.",
-                )
-            } else {
-                (
-                    "SAFE RESCUE",
-                    "When hatchlings reach the ocean, they are safe.",
-                )
-            };
-            soft_panel(
-                235.,
-                458.,
-                530.,
-                70.,
-                12.,
-                color(0x123f49, 0.96),
-                color(0xffdc9d, 0.62),
-            );
-            ui_text(&font, term, 256., 484., 15., color(0xffd889, 1.));
-            ui_text(&font, explanation, 256., 510., 14., color(0xffefcf, 1.));
-            pill(&font, 820., 535., 160., 29., "SKIP DEMO", false);
-        }
-        if game.demo_finished {
-            draw_rectangle(0., 0., W, H, color(0x183746, 0.56));
-            soft_panel(
-                276.,
-                128.,
-                448.,
-                408.,
-                18.,
-                color(0xfff0d3, 0.99),
-                color(0xc98157, 0.88),
-            );
-            rounded_rect(294., 144., 5., 374., 2., color(0xd67a58, 0.85));
-            ui_text(
-                &font,
-                if game.rescued > 0 {
-                    "YOU'VE GOT THE SHORE"
-                } else {
-                    "YOUR TURN ON THE SHORE"
-                },
-                326.,
-                174.,
-                22.,
-                color(0x185562, 1.),
-            );
-            ui_text(
-                &font,
-                if game.rescued > 0 {
-                    "You saw a hatchling reach the sea. Key words:"
-                } else {
-                    "The demo couldn't finish a rescue. Key words:"
-                },
-                326.,
-                202.,
-                15.,
-                color(0x537173, 1.),
-            );
-            ui_text(
-                &font,
-                "TIDE  ·  Water moves inland over 8 minutes.",
-                326.,
-                239.,
-                15.,
-                color(0x31575b, 1.),
-            );
-            ui_text(
-                &font,
-                "GIFTS  ·  Supplies shared by the whole team.",
-                326.,
-                275.,
-                15.,
-                color(0x31575b, 1.),
-            );
-            ui_text(
-                &font,
-                "CHANNEL  ·  A fast lane for little turtles.",
-                326.,
-                311.,
-                15.,
-                color(0x31575b, 1.),
-            );
-            ui_text(
-                &font,
-                "SHELL WALL  ·  Turns and softens a wave.",
-                326.,
-                347.,
-                15.,
-                color(0x31575b, 1.),
-            );
-            pill(&font, 370., 379., 260., 52., "PLAY MY FIRST MATCH", true);
-            pill(&font, 400., 438., 200., 40., "WATCH AGAIN", false);
         }
         if game.over {
             draw_rectangle(0., 0., W, H, color(0x0b3139, 0.76));
@@ -2548,30 +2030,6 @@ async fn main() {
         }
         if is_key_pressed(KeyCode::W) {
             game.spawn_wave()
-        }
-        if is_key_pressed(KeyCode::G) {
-            game.spawn_gull()
-        }
-        if is_key_pressed(KeyCode::P) {
-            game.ping_modes[0] = true;
-            game.ability_modes[0] = false;
-            game.lantern_modes[0] = false;
-            game.selected[0] = None
-        }
-        if is_key_pressed(KeyCode::Q) {
-            if game.ability_cooldowns[0] <= 0. {
-                game.ability_modes[0] = true;
-                game.ping_modes[0] = false;
-                game.lantern_modes[0] = false;
-                game.selected[0] = None;
-                game.toast("Tap a shore tile to focus your keeper ability.");
-            }
-        }
-        if is_key_pressed(KeyCode::Key1) {
-            game.selected[0] = Some(Plan::Fortress)
-        }
-        if is_key_pressed(KeyCode::Key2) {
-            game.selected[0] = Some(Plan::Wall)
         }
         if is_key_pressed(KeyCode::Key3) {
             game.selected[0] = Some(Plan::Channel)
